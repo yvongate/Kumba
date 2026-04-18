@@ -1,8 +1,13 @@
 import { sendMessageToClaude } from './claudeClient.js';
 import { sendWhatsAppMessage, markAsRead } from './whatsappClient.js';
+import { detectOrder, shouldCheckForOrder } from './orderDetector.js';
+import { forwardOrderToYvon, confirmOrderToCustomer } from './orderForwarder.js';
 
 // Stocker les conversations en mémoire (à remplacer par une DB plus tard)
 const conversations = new Map();
+
+// Tracker les commandes déjà traitées pour éviter les doublons
+const processedOrders = new Set();
 
 /**
  * Vérification webhook Meta (GET)
@@ -88,7 +93,30 @@ export async function handleIncomingMessage(body) {
     console.log(`✅ Réponse envoyée à ${from}`);
     console.log(`📊 Tokens utilisés: ${claudeResponse.usage.inputTokens} in / ${claudeResponse.usage.outputTokens} out`);
 
-    // TODO: Détecter si c'est une commande complète et notifier Yvon
+    // Vérifier si on doit analyser pour une commande complète
+    const lastAssistantMessage = conversationHistory[conversationHistory.length - 1];
+
+    if (shouldCheckForOrder(lastAssistantMessage) && !processedOrders.has(from)) {
+      console.log('🔍 Analyse de la conversation pour détecter une commande...');
+
+      const { isComplete, orderData } = await detectOrder(conversationHistory);
+
+      if (isComplete && orderData) {
+        console.log('📦 COMMANDE DÉTECTÉE !');
+
+        // Marquer comme traitée pour éviter les doublons
+        processedOrders.add(from);
+
+        // Transférer à Yvon
+        await forwardOrderToYvon(orderData, from);
+
+        // TODO Session #4: Envoyer événement InitiateCheckout à Meta CAPI
+
+        console.log('🎉 Commande traitée avec succès');
+      } else {
+        console.log('⏭️  Pas de commande complète détectée');
+      }
+    }
 
   } catch (error) {
     console.error('❌ Erreur traitement message:', error.message);
