@@ -1,0 +1,27 @@
+{
+  "name": "agent-baobab-whatsapp",
+  "version": "1.0.0",
+  "description": "Agent commercial WhatsApp IA pour poudre de baobab - Kumba",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node test-claude.js"
+  },
+  "keywords": [
+    "whatsapp",
+    "claude",
+    "ai",
+    "agent",
+    "baobab",
+    "conversational-ai"
+  ],
+  "author": "Yvon",
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.1",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "axios": "^1.7.2"
+  }
+}
