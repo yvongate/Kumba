@@ -2,6 +2,8 @@ import { sendMessageToClaude } from './claudeClient.js';
 import { sendWhatsAppMessage, markAsRead } from './whatsappClient.js';
 import { detectOrder, shouldCheckForOrder } from './orderDetector.js';
 import { forwardOrderToYvon, confirmOrderToCustomer } from './orderForwarder.js';
+import { trackInitiateCheckout } from './metaCapiClient.js';
+import { registerPendingOrder } from './purchaseTracker.js';
 
 // Stocker les conversations en mémoire (à remplacer par une DB plus tard)
 const conversations = new Map();
@@ -110,7 +112,18 @@ export async function handleIncomingMessage(body) {
         // Transférer à Yvon
         await forwardOrderToYvon(orderData, from);
 
-        // TODO Session #4: Envoyer événement InitiateCheckout à Meta CAPI
+        // Envoyer événement InitiateCheckout à Meta CAPI
+        try {
+          // TODO: Extraire ctwa_clid du webhook WhatsApp si disponible
+          const ctwaClid = null; // À implémenter quand on aura de vrais webhooks Meta
+          await trackInitiateCheckout(orderData, from, ctwaClid);
+
+          // Enregistrer pour suivi Purchase après livraison
+          registerPendingOrder(from, orderData, ctwaClid);
+        } catch (error) {
+          console.error('⚠️  Erreur tracking Meta CAPI (non-bloquant):', error.message);
+          // Non-bloquant, on continue
+        }
 
         console.log('🎉 Commande traitée avec succès');
       } else {
