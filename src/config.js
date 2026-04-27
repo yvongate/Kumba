@@ -13,6 +13,10 @@ export const config = {
     testNumber: process.env.WHATSAPP_TEST_NUMBER,
     templateName: process.env.WHATSAPP_TEMPLATE_NAME || 'kumba_welcome',
   },
+  telegram: {
+    botToken: process.env.TELEGRAM_BOT_TOKEN,
+    chatId: process.env.TELEGRAM_CHAT_ID,
+  },
   yvon: {
     phoneNumber: process.env.YVON_WHATSAPP_NUMBER,
   },
@@ -40,7 +44,8 @@ function validateConfig() {
     'CLAUDE_API_KEY': config.claude.apiKey,
     'WHATSAPP_PHONE_NUMBER_ID': config.whatsapp.phoneNumberId,
     'WHATSAPP_ACCESS_TOKEN': config.whatsapp.accessToken,
-    'YVON_WHATSAPP_NUMBER': config.yvon.phoneNumber,
+    'TELEGRAM_BOT_TOKEN': config.telegram.botToken,
+    'TELEGRAM_CHAT_ID': config.telegram.chatId,
   };
 
   const missing = [];

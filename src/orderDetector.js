@@ -75,25 +75,18 @@ function formatConversationForAnalysis(conversationHistory) {
 }
 
 /**
- * Vérifier si on doit déclencher une analyse (pour optimiser les appels Claude)
- * @param {object} lastMessage - Dernier message de Kumba
+ * Vérifier si on doit déclencher une analyse intelligente
+ * @param {Array} conversationHistory - Historique complet de la conversation
  * @returns {boolean}
  */
-export function shouldCheckForOrder(lastMessage) {
-  if (!lastMessage || lastMessage.role !== 'assistant') {
+export function shouldCheckForOrder(conversationHistory) {
+  // Déclencher l'analyse si la conversation a au moins 6 messages
+  // (3 échanges minimum pour collecter nom, adresse, tel, quantité)
+  if (conversationHistory.length < 6) {
     return false;
   }
 
-  const content = lastMessage.content.toLowerCase();
-
-  // Déclencher si Kumba confirme une commande
-  const confirmationKeywords = [
-    'votre commande est enregistrée',
-    'commande enregistrée',
-    'yvon vous appellera',
-    'parfait ! votre commande',
-    'merci de votre commande',
-  ];
-
-  return confirmationKeywords.some(keyword => content.includes(keyword));
+  // Analyser à chaque fois qu'il y a un nouveau message
+  // Claude va intelligemment détecter si la commande est complète
+  return true;
 }

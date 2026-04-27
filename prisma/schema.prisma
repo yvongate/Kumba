@@ -1,0 +1,63 @@
+// Prisma Schema - Agent Baobab (Kumba)
+// Base de données pour Offline Conversions Meta
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// Table des conversions Meta CAPI
+// Stocke InitiateCheckout et Purchase pour export CSV Offline Conversions
+model Conversion {
+  id               Int       @id @default(autoincrement())
+  eventId          String    @unique  // ID unique Meta (event_name_phone_timestamp)
+  eventName        String              // "InitiateCheckout" ou "Purchase"
+  eventTime        Int                 // Timestamp Unix
+
+  // Donnees client (hashees SHA256 pour Meta)
+  customerPhoneHash String             // Telephone hashe SHA256
+  customerPhoneRaw  String?            // Telephone clair (pour Yvon)
+  firstNameHash     String?            // Prenom hashe SHA256
+  lastNameHash      String?            // Nom hashe SHA256
+  city              String?            // Ville (texte clair)
+  country           String   @default("ci") // Code pays ISO
+
+  // Donnees commande
+  orderValue       Float               // Prix total FCFA
+  orderQuantity    Int                 // Nombre de sachets
+  currency         String   @default("XOF") // Devise (XOF = Franc CFA)
+  productName      String   @default("Poudre de Baobab Bio")
+  contentType      String   @default("product")
+  contentId        String   @default("baobab_500g")
+
+  // Tracking publicitaire
+  ctwaClid         String?             // Click-to-WhatsApp ID (si pub Facebook)
+
+  // Statut export/envoi
+  exportedAt       DateTime?           // Date export CSV (null = pas encore exporte)
+  sentToCapiAt     DateTime?           // Date envoi CAPI temps reel (null = pas envoye)
+
+  // Metadata
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([eventName])
+  @@index([exportedAt])
+  @@index([sentToCapiAt])
+  @@index([customerPhoneRaw])
+}
+
+// Table des conversations WhatsApp (bonus - remplace Map en memoire)
+model Conversation {
+  id            Int      @id @default(autoincrement())
+  customerPhone String              // Numero du client
+  role          String              // "user" ou "assistant"
+  content       String              // Message texte
+  createdAt     DateTime @default(now())
+
+  @@index([customerPhone])
+}

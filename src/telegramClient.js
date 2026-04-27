@@ -1,0 +1,25 @@
+import axios from 'axios';
+import { config } from './config.js';
+
+/**
+ * Envoyer un message sur Telegram
+ * @param {string} message - Texte du message (supporte Markdown)
+ * @returns {Promise<void>}
+ */
+export async function sendTelegramMessage(message) {
+  const url = `https://api.telegram.org/bot${config.telegram.botToken}/sendMessage`;
+
+  try {
+    const response = await axios.post(url, {
+      chat_id: config.telegram.chatId,
+      text: message,
+      parse_mode: 'Markdown',
+    });
+
+    console.log('✅ Message Telegram envoyé');
+    return response.data;
+  } catch (error) {
+    console.error('❌ Erreur envoi Telegram:', error.response?.data || error.message);
+    throw error;
+  }
+}

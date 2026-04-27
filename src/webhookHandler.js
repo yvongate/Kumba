@@ -1,15 +1,13 @@
 import { sendMessageToClaude } from './claudeClient.js';
 import { sendWhatsAppMessage, markAsRead } from './whatsappClient.js';
 import { detectOrder, shouldCheckForOrder } from './orderDetector.js';
-import { forwardOrderToYvon, confirmOrderToCustomer } from './orderForwarder.js';
+import { forwardOrderToYvon } from './orderForwarder.js';
 import { trackInitiateCheckout } from './metaCapiClient.js';
 import { registerPendingOrder } from './purchaseTracker.js';
+import { saveInitiateCheckout, markAsSentToCapi } from './database/conversionsRepository.js';
 
 // Stocker les conversations en mémoire (à remplacer par une DB plus tard)
 const conversations = new Map();
-
-// Tracker les commandes déjà traitées pour éviter les doublons
-const processedOrders = new Set();
 
 /**
  * Vérification webhook Meta (GET)
@@ -95,10 +93,8 @@ export async function handleIncomingMessage(body) {
     console.log(`✅ Réponse envoyée à ${from}`);
     console.log(`📊 Tokens utilisés: ${claudeResponse.usage.inputTokens} in / ${claudeResponse.usage.outputTokens} out`);
 
-    // Vérifier si on doit analyser pour une commande complète
-    const lastAssistantMessage = conversationHistory[conversationHistory.length - 1];
-
-    if (shouldCheckForOrder(lastAssistantMessage) && !processedOrders.has(from)) {
+    // Vérifier si on doit analyser pour une commande complète (analyse intelligente)
+    if (shouldCheckForOrder(conversationHistory)) {
       console.log('🔍 Analyse de la conversation pour détecter une commande...');
 
       const { isComplete, orderData } = await detectOrder(conversationHistory);
@@ -106,24 +102,37 @@ export async function handleIncomingMessage(body) {
       if (isComplete && orderData) {
         console.log('📦 COMMANDE DÉTECTÉE !');
 
-        // Marquer comme traitée pour éviter les doublons
-        processedOrders.add(from);
-
-        // Transférer à Yvon
+        // Transférer sur Telegram (modifications autorisées)
         await forwardOrderToYvon(orderData, from);
 
-        // Envoyer événement InitiateCheckout à Meta CAPI
-        try {
-          // TODO: Extraire ctwa_clid du webhook WhatsApp si disponible
-          const ctwaClid = null; // À implémenter quand on aura de vrais webhooks Meta
-          await trackInitiateCheckout(orderData, from, ctwaClid);
+        // TODO: Extraire ctwa_clid du webhook WhatsApp si disponible (Click-to-WhatsApp Ads)
+        const ctwaClid = null;
 
-          // Enregistrer pour suivi Purchase après livraison
-          registerPendingOrder(from, orderData, ctwaClid);
-        } catch (error) {
-          console.error('⚠️  Erreur tracking Meta CAPI (non-bloquant):', error.message);
-          // Non-bloquant, on continue
+        // 1. TOUJOURS sauvegarder en base de données (pour export CSV Offline Conversions)
+        let savedConversion = null;
+        try {
+          savedConversion = await saveInitiateCheckout(orderData, from, ctwaClid);
+          console.log(`💾 Conversion sauvegardee en DB (ID: ${savedConversion.id})`);
+        } catch (dbError) {
+          console.error('⚠️ Erreur sauvegarde DB (non-bloquant):', dbError.message);
         }
+
+        // 2. ESSAYER envoi Meta CAPI temps reel (peut echouer si business non valide)
+        try {
+          await trackInitiateCheckout(orderData, from, ctwaClid);
+          console.log('✅ Meta CAPI temps reel: succes');
+
+          // Marquer comme envoye a CAPI si sauvegarde DB a reussi
+          if (savedConversion) {
+            await markAsSentToCapi(savedConversion.id);
+          }
+        } catch (capiError) {
+          console.log('⏭️ Meta CAPI temps reel: indisponible (sera dans CSV)');
+          // Non-bloquant - la conversion est deja en DB pour export CSV
+        }
+
+        // 3. Enregistrer pour suivi Purchase apres livraison
+        registerPendingOrder(from, orderData, ctwaClid);
 
         console.log('🎉 Commande traitée avec succès');
       } else {
