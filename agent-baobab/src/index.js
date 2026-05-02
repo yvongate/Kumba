@@ -1,0 +1,146 @@
+import express from 'express';
+import cors from 'cors';
+import crypto from 'crypto';
+import rateLimit from 'express-rate-limit';
+import { config } from './config.js';
+import { verifyWebhook, handleIncomingMessage } from './webhookHandler.js';
+
+const app = express();
+
+// Trust proxy - pour ngrok et autres proxies (X-Forwarded-For)
+app.set('trust proxy', true);
+
+// CORS - autoriser le dashboard frontend (Vercel)
+const corsOptions = {
+  origin: config.app.corsOrigin || '*',
+  methods: ['GET', 'POST', 'DELETE', 'PUT', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: true,
+};
+app.use(cors(corsOptions));
+
+// Rate limiting - protection contre les abus
+const webhookLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 minute
+  max: 100, // Max 100 requêtes par minute par IP
+  message: { error: 'Trop de requêtes, réessayez plus tard' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Middleware pour parser JSON avec raw body pour signature
+app.use(express.json({
+  verify: (req, res, buf) => {
+    req.rawBody = buf; // Garder le body brut pour vérifier la signature
+  }
+}));
+
+/**
+ * Vérifier la signature du webhook Meta (X-Hub-Signature-256)
+ * @param {Request} req - Requête Express
+ * @returns {boolean}
+ */
+function verifyWebhookSignature(req) {
+  const signature = req.headers['x-hub-signature-256'];
+
+  // En développement, permettre les requêtes sans signature (tests locaux)
+  if (config.app.env === 'development' && !signature) {
+    console.log('⚠️ Mode dev: signature non vérifiée');
+    return true;
+  }
+
+  if (!signature || !req.rawBody) {
+    return false;
+  }
+
+  const appSecret = config.whatsapp.appSecret;
+  if (!appSecret) {
+    console.log('⚠️ APP_SECRET non configuré, signature non vérifiée');
+    return true; // Permettre si pas configuré (backward compatible)
+  }
+
+  const expectedSignature = 'sha256=' +
+    crypto.createHmac('sha256', appSecret)
+      .update(req.rawBody)
+      .digest('hex');
+
+  return crypto.timingSafeEqual(
+    Buffer.from(signature),
+    Buffer.from(expectedSignature)
+  );
+}
+
+// Endpoint de santé
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'agent-baobab-whatsapp',
+    agent: 'Kumba',
+    model: config.claude.model,
+    env: config.app.env,
+  });
+});
+
+// GET /webhook - Vérification webhook Meta
+app.get('/webhook', (req, res) => {
+  const result = verifyWebhook(req.query);
+
+  if (result === 403) {
+    return res.sendStatus(403);
+  }
+
+  res.status(200).send(result);
+});
+
+// POST /webhook - Réception messages WhatsApp (avec rate limiting)
+app.post('/webhook', webhookLimiter, async (req, res) => {
+  // Vérifier la signature du webhook
+  if (!verifyWebhookSignature(req)) {
+    console.error('❌ Signature webhook invalide');
+    return res.sendStatus(403);
+  }
+
+  // Répondre immédiatement à Meta (obligatoire dans les 20 secondes)
+  res.sendStatus(200);
+
+  // Traiter le message de manière asynchrone
+  handleIncomingMessage(req.body).catch((error) => {
+    console.error('❌ Erreur traitement webhook:', error);
+  });
+});
+
+// POST /api/send-manual - Envoyer un message manuel (intervention superviseur)
+app.post('/api/send-manual', async (req, res) => {
+  try {
+    const { phone, message } = req.body;
+
+    if (!phone || !message) {
+      return res.status(400).json({ error: 'Phone et message requis' });
+    }
+
+    // Importer dynamiquement pour éviter les dépendances circulaires
+    const { sendManualMessage } = await import('./manualMessageHandler.js');
+
+    await sendManualMessage(phone, message);
+
+    res.json({ success: true, message: 'Message envoyé' });
+  } catch (error) {
+    console.error('❌ Erreur envoi manuel:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Démarrer le serveur
+const PORT = config.app.port;
+
+app.listen(PORT, () => {
+  console.log('🌳 Agent Baobab WhatsApp - Kumba');
+  console.log('================================');
+  console.log(`✅ Serveur démarré sur port ${PORT}`);
+  console.log(`📱 Webhook: http://localhost:${PORT}/webhook`);
+  console.log(`❤️  Health check: http://localhost:${PORT}/health`);
+  console.log(`🤖 Modèle: ${config.claude.model}`);
+  console.log(`📍 Zone: ${config.product.deliveryZone}`);
+  console.log('');
+  console.log('⏳ En attente de messages WhatsApp...');
+});

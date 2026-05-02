@@ -1,0 +1,333 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import Link from 'next/link'
+
+interface Commande {
+  id: number
+  eventName: string
+  customerPhone: string
+  city: string
+  orderValue: number
+  orderQuantity: number
+  currency: string
+  exportedAt: string | null
+  sentToCapiAt: string | null
+  createdAt: string
+}
+
+interface ConfirmingState {
+  [key: number]: boolean
+}
+
+interface DeletingState {
+  [key: number]: boolean
+}
+
+export default function CommandesPage() {
+  const [commandes, setCommandes] = useState<Commande[]>([])
+  const [loading, setLoading] = useState(true)
+  const [confirming, setConfirming] = useState<ConfirmingState>({})
+  const [deleting, setDeleting] = useState<DeletingState>({})
+  const [exporting, setExporting] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
+
+  useEffect(() => {
+    fetchCommandes()
+    const interval = setInterval(fetchCommandes, 10000) // Refresh toutes les 10s
+    return () => clearInterval(interval)
+  }, [])
+
+  async function fetchCommandes() {
+    try {
+      const res = await fetch('/api/commandes')
+      const data = await res.json()
+      setCommandes(data)
+      setLoading(false)
+    } catch (error) {
+      console.error('Erreur chargement commandes:', error)
+      setLoading(false)
+    }
+  }
+
+  function formatDate(dateStr: string): string {
+    return new Date(dateStr).toLocaleString('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  }
+
+  function formatPrice(value: number, currency: string): string {
+    return `${value.toLocaleString()} ${currency}`
+  }
+
+  async function confirmPurchase(commandeId: number) {
+    if (!confirm('Confirmer que cette commande a ete livree et payee ?')) {
+      return
+    }
+
+    setConfirming({ ...confirming, [commandeId]: true })
+
+    try {
+      const res = await fetch(`/api/commandes/${commandeId}/confirm-purchase`, {
+        method: 'POST',
+      })
+
+      if (!res.ok) {
+        const error = await res.json()
+        throw new Error(error.error || 'Erreur')
+      }
+
+      // Recharger les commandes
+      await fetchCommandes()
+      alert('Purchase confirme avec succes !')
+    } catch (error) {
+      console.error('Erreur confirmation Purchase:', error)
+      alert(`Erreur: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
+    } finally {
+      setConfirming({ ...confirming, [commandeId]: false })
+    }
+  }
+
+  async function deleteCommande(commandeId: number) {
+    if (!confirm('Etes-vous sur de vouloir supprimer cet evenement ?')) {
+      return
+    }
+
+    setDeleting({ ...deleting, [commandeId]: true })
+
+    try {
+      const res = await fetch(`/api/commandes/${commandeId}`, {
+        method: 'DELETE',
+      })
+
+      if (!res.ok) {
+        const error = await res.json()
+        throw new Error(error.error || 'Erreur')
+      }
+
+      // Recharger les commandes
+      await fetchCommandes()
+      alert('Evenement supprime avec succes !')
+    } catch (error) {
+      console.error('Erreur suppression:', error)
+      alert(`Erreur: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
+    } finally {
+      setDeleting({ ...deleting, [commandeId]: false })
+    }
+  }
+
+  async function exportCSV() {
+    setExporting(true)
+
+    try {
+      const res = await fetch('/api/commandes/export-csv')
+
+      if (!res.ok) {
+        const error = await res.json()
+        throw new Error(error.error || 'Erreur export')
+      }
+
+      // Telecharger le fichier CSV
+      const blob = await res.blob()
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `conversions-export-${new Date().toISOString().split('T')[0]}.csv`
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(url)
+      document.body.removeChild(a)
+
+      // Recharger les commandes pour mettre a jour les statuts
+      await fetchCommandes()
+      alert('Export CSV reussi ! Le fichier a ete telecharge.')
+    } catch (error) {
+      console.error('Erreur export CSV:', error)
+      alert(`Erreur: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  async function handleLogout() {
+    setLoggingOut(true)
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+      window.location.href = '/login'
+    } catch (error) {
+      console.error('Erreur déconnexion:', error)
+      setLoggingOut(false)
+    }
+  }
+
+  // Calculer les stats
+  const totalCommandes = commandes.filter(c => c.eventName === 'InitiateCheckout').length
+  const totalPurchases = commandes.filter(c => c.eventName === 'Purchase').length
+  const totalRevenu = commandes
+    .filter(c => c.eventName === 'Purchase')
+    .reduce((sum, c) => sum + c.orderValue, 0)
+  const commandesNonExportees = commandes.filter(c => !c.exportedAt).length
+
+  return (
+    <div className="min-h-screen bg-gray-100">
+      {/* Header */}
+      <header className="bg-white shadow">
+        <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+          <div>
+            <h1 className="text-2xl font-bold text-green-600">Commandes</h1>
+            <p className="text-sm text-gray-500">Suivi des commandes Kumba</p>
+          </div>
+          <div className="flex items-center gap-4">
+            {commandesNonExportees > 0 && (
+              <button
+                onClick={exportCSV}
+                disabled={exporting}
+                className="px-4 py-2 bg-orange-500 text-white rounded hover:bg-orange-600 disabled:bg-gray-400 disabled:cursor-not-allowed"
+              >
+                {exporting ? 'Export en cours...' : `Exporter CSV (${commandesNonExportees})`}
+              </button>
+            )}
+            <Link href="/" className="text-green-600 hover:text-green-800">
+              Retour aux conversations
+            </Link>
+            <button
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700 disabled:bg-gray-400"
+            >
+              {loggingOut ? 'Déconnexion...' : 'Déconnexion'}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Stats */}
+      <div className="max-w-7xl mx-auto px-4 py-6">
+        <div className="grid grid-cols-4 gap-4 mb-6">
+          <div className="bg-white p-4 rounded-lg shadow">
+            <div className="text-2xl font-bold text-blue-600">{totalCommandes}</div>
+            <div className="text-sm text-gray-500">InitiateCheckout</div>
+          </div>
+          <div className="bg-white p-4 rounded-lg shadow">
+            <div className="text-2xl font-bold text-green-600">{totalPurchases}</div>
+            <div className="text-sm text-gray-500">Purchase (livrees)</div>
+          </div>
+          <div className="bg-white p-4 rounded-lg shadow">
+            <div className="text-2xl font-bold text-purple-600">{formatPrice(totalRevenu, 'FCFA')}</div>
+            <div className="text-sm text-gray-500">Revenu total</div>
+          </div>
+          <div className="bg-white p-4 rounded-lg shadow">
+            <div className="text-2xl font-bold text-orange-600">{commandesNonExportees}</div>
+            <div className="text-sm text-gray-500">A exporter (CSV)</div>
+          </div>
+        </div>
+
+        {/* Liste des commandes */}
+        <div className="bg-white rounded-lg shadow overflow-hidden">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Client</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Ville</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Quantite</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Montant</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Statut</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
+                    Chargement...
+                  </td>
+                </tr>
+              ) : commandes.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
+                    Aucune commande
+                  </td>
+                </tr>
+              ) : (
+                commandes.map((cmd) => (
+                  <tr key={cmd.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {formatDate(cmd.createdAt)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span
+                        className={`px-2 py-1 text-xs rounded-full ${
+                          cmd.eventName === 'Purchase'
+                            ? 'bg-green-100 text-green-800'
+                            : 'bg-blue-100 text-blue-800'
+                        }`}
+                      >
+                        {cmd.eventName === 'Purchase' ? 'Livre' : 'En attente'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {cmd.customerPhone}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {cmd.city}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {cmd.orderQuantity} sachet(s)
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                      {formatPrice(cmd.orderValue, cmd.currency)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex gap-1">
+                        {cmd.exportedAt && (
+                          <span className="px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded">
+                            CSV
+                          </span>
+                        )}
+                        {cmd.sentToCapiAt && (
+                          <span className="px-2 py-1 text-xs bg-green-100 text-green-600 rounded">
+                            CAPI
+                          </span>
+                        )}
+                        {!cmd.exportedAt && !cmd.sentToCapiAt && (
+                          <span className="px-2 py-1 text-xs bg-orange-100 text-orange-600 rounded">
+                            A exporter
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex gap-2">
+                        {cmd.eventName === 'InitiateCheckout' && (
+                          <button
+                            onClick={() => confirmPurchase(cmd.id)}
+                            disabled={confirming[cmd.id]}
+                            className="px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                          >
+                            {confirming[cmd.id] ? 'En cours...' : 'Marquer livre'}
+                          </button>
+                        )}
+                        <button
+                          onClick={() => deleteCommande(cmd.id)}
+                          disabled={deleting[cmd.id]}
+                          className="px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                        >
+                          {deleting[cmd.id] ? 'Suppression...' : 'Supprimer'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  )
+}

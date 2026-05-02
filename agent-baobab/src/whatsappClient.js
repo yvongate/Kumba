@@ -1,0 +1,113 @@
+import axios from 'axios';
+import { config } from './config.js';
+
+const WHATSAPP_API_URL = `https://graph.facebook.com/v21.0/${config.whatsapp.phoneNumberId}/messages`;
+
+// Timeout pour les appels API WhatsApp (30 secondes)
+const API_TIMEOUT = 30000;
+
+/**
+ * Envoyer un message texte WhatsApp
+ * @param {string} to - Numéro du destinataire (format: +225XXXXXXXXX)
+ * @param {string} message - Texte du message
+ * @returns {Promise<object>}
+ */
+export async function sendWhatsAppMessage(to, message) {
+  try {
+    const response = await axios.post(
+      WHATSAPP_API_URL,
+      {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: to,
+        type: 'text',
+        text: {
+          body: message,
+        },
+      },
+      {
+        headers: {
+          'Authorization': `Bearer ${config.whatsapp.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: API_TIMEOUT,
+      }
+    );
+
+    console.log(`✅ Message WhatsApp envoyé`);
+    return response.data;
+  } catch (error) {
+    console.error('❌ Erreur envoi WhatsApp:', error.response?.data || error.message);
+    throw error;
+  }
+}
+
+/**
+ * Envoyer un message template WhatsApp (pour initier conversation)
+ * @param {string} to - Numéro du destinataire
+ * @param {string} templateName - Nom du template approuvé Meta
+ * @param {string} languageCode - Code langue (ex: 'fr')
+ * @returns {Promise<object>}
+ */
+export async function sendWhatsAppTemplate(to, templateName, languageCode = 'fr') {
+  try {
+    const response = await axios.post(
+      WHATSAPP_API_URL,
+      {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: to,
+        type: 'template',
+        template: {
+          name: templateName,
+          language: {
+            code: languageCode,
+          },
+        },
+      },
+      {
+        headers: {
+          'Authorization': `Bearer ${config.whatsapp.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: API_TIMEOUT,
+      }
+    );
+
+    console.log(`✅ Template WhatsApp "${templateName}" envoyé`);
+    return response.data;
+  } catch (error) {
+    console.error('❌ Erreur envoi template WhatsApp:', error.response?.data || error.message);
+    throw error;
+  }
+}
+
+/**
+ * Marquer un message WhatsApp comme lu
+ * @param {string} messageId - ID du message WhatsApp
+ * @returns {Promise<object>}
+ */
+export async function markAsRead(messageId) {
+  try {
+    const response = await axios.post(
+      WHATSAPP_API_URL,
+      {
+        messaging_product: 'whatsapp',
+        status: 'read',
+        message_id: messageId,
+      },
+      {
+        headers: {
+          'Authorization': `Bearer ${config.whatsapp.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: API_TIMEOUT,
+      }
+    );
+
+    return response.data;
+  } catch (error) {
+    console.error('❌ Erreur mark as read:', error.response?.data || error.message);
+    // Non-bloquant, on ne throw pas
+  }
+}

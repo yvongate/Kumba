@@ -1,0 +1,43 @@
+import { jwtVerify } from 'jose'
+import { cookies } from 'next/headers'
+
+const JWT_SECRET = new TextEncoder().encode(
+  process.env.JWT_SECRET || 'kumba-dashboard-secret-key-change-in-production-2025'
+)
+
+export async function verifyAuth(): Promise<boolean> {
+  try {
+    const cookieStore = await cookies()
+    const token = cookieStore.get('auth-token')
+
+    if (!token?.value) {
+      return false
+    }
+
+    // Vérifier et décoder le JWT
+    await jwtVerify(token.value, JWT_SECRET)
+    return true
+  } catch (error) {
+    // Token invalide ou expiré
+    return false
+  }
+}
+
+export async function getAuthUser(): Promise<{ email: string; role: string } | null> {
+  try {
+    const cookieStore = await cookies()
+    const token = cookieStore.get('auth-token')
+
+    if (!token?.value) {
+      return null
+    }
+
+    const { payload } = await jwtVerify(token.value, JWT_SECRET)
+    return {
+      email: payload.email as string,
+      role: payload.role as string,
+    }
+  } catch (error) {
+    return null
+  }
+}

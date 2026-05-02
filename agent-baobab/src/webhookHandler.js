@@ -1,0 +1,223 @@
+import { sendMessageToClaude } from './claudeClient.js';
+import { sendWhatsAppMessage, markAsRead } from './whatsappClient.js';
+import { detectOrder, shouldCheckForOrder } from './orderDetector.js';
+import { forwardOrderToYvon } from './orderForwarder.js';
+// import { trackInitiateCheckout } from './metaCapiClient.js'; // DESACTIVE - Export CSV uniquement
+import { registerPendingOrder } from './purchaseTracker.js';
+import { saveInitiateCheckout } from './database/conversionsRepository.js';
+// import { markAsSentToCapi } from './database/conversationsRepository.js'; // DESACTIVE - Export CSV uniquement
+import { saveMessage, getConversationHistory as getConversationFromDB } from './database/conversationsRepository.js';
+import { LRUCache } from 'lru-cache';
+
+// Cache memoire LRU pour les conversations (limite: 500 conversations, TTL: 24h)
+// La DB est la source de verite, le cache accelere les requetes
+const conversationsCache = new LRUCache({
+  max: 500, // Maximum 500 conversations en cache
+  ttl: 1000 * 60 * 60 * 24, // 24 heures TTL
+});
+
+// Cache pour mémoriser les clients qui ont déjà passé commande (éviter détections multiples)
+const ordersDetectedCache = new Set();
+
+/**
+ * Masquer un numero de telephone pour les logs (RGPD)
+ * +2250709876543 -> +225***6543
+ */
+function maskPhone(phone) {
+  if (!phone || phone.length < 8) return '***';
+  return phone.slice(0, 4) + '***' + phone.slice(-4);
+}
+
+/**
+ * Vérification webhook Meta (GET)
+ * @param {object} query - Query params de la requête
+ * @returns {string|number} - Challenge token ou 403
+ */
+export function verifyWebhook(query) {
+  const mode = query['hub.mode'];
+  const token = query['hub.verify_token'];
+  const challenge = query['hub.challenge'];
+
+  // Token de vérification (tu peux le changer dans .env si tu veux)
+  const VERIFY_TOKEN = process.env.WEBHOOK_VERIFY_TOKEN || 'baobab_webhook_secret_2025';
+
+  if (mode === 'subscribe' && token === VERIFY_TOKEN) {
+    console.log('✅ Webhook vérifié avec succès');
+    return challenge;
+  } else {
+    console.error('❌ Vérification webhook échouée');
+    return 403;
+  }
+}
+
+/**
+ * Traiter un message WhatsApp entrant (POST)
+ * @param {object} body - Payload du webhook Meta
+ */
+export async function handleIncomingMessage(body) {
+  // Variable pour stocker le numero du client (accessible dans catch)
+  let customerPhone = null;
+
+  try {
+    // Extraire les données du message
+    const entry = body.entry?.[0];
+    const changes = entry?.changes?.[0];
+    const value = changes?.value;
+
+    // Vérifier qu'il y a bien un message
+    if (!value?.messages) {
+      console.log('⏭️  Pas de message dans ce webhook (peut-être un statut)');
+      return;
+    }
+
+    const message = value.messages[0];
+    const from = message.from; // Numéro du client
+    customerPhone = from; // Sauvegarder pour le catch
+    const messageId = message.id;
+    const messageText = message.text?.body;
+    const messageType = message.type;
+
+    // On ne traite que les messages texte
+    if (messageType !== 'text') {
+      console.log(`⏭️  Message non-texte ignoré (type: ${messageType})`);
+      return;
+    }
+
+    console.log(`📩 Message reçu de ${maskPhone(from)}`);
+
+    // Marquer comme lu
+    await markAsRead(messageId);
+
+    // Recuperer l'historique de conversation (depuis cache ou DB)
+    let conversationHistory = conversationsCache.get(from);
+    if (!conversationHistory) {
+      // Charger depuis DB si pas en cache
+      conversationHistory = await getConversationFromDB(from);
+      conversationsCache.set(from, conversationHistory);
+    }
+
+    // Ajouter le message client a l'historique
+    conversationHistory.push({
+      role: 'user',
+      content: messageText,
+    });
+
+    // Sauvegarder le message client en DB (pour le dashboard)
+    await saveMessage(from, 'user', messageText);
+
+    // Envoyer a Claude pour obtenir la reponse de Kumba
+    console.log('🤖 Envoi à Claude...');
+    const claudeResponse = await sendMessageToClaude(messageText, conversationHistory);
+
+    // Ajouter la reponse de Kumba a l'historique
+    conversationHistory.push({
+      role: 'assistant',
+      content: claudeResponse.response,
+    });
+
+    // Sauvegarder la reponse Kumba en DB (pour le dashboard)
+    await saveMessage(from, 'assistant', claudeResponse.response);
+
+    // Mettre a jour le cache
+    conversationsCache.set(from, conversationHistory);
+
+    // Envoyer la réponse sur WhatsApp
+    await sendWhatsAppMessage(from, claudeResponse.response);
+
+    console.log(`✅ Réponse envoyée à ${maskPhone(from)}`);
+    console.log(`📊 Tokens utilisés: ${claudeResponse.usage.inputTokens} in / ${claudeResponse.usage.outputTokens} out`);
+
+    // Vérifier si on doit analyser pour une commande complète (analyse intelligente)
+    // ET que ce client n'a pas déjà eu une commande détectée
+    if (shouldCheckForOrder(conversationHistory) && !ordersDetectedCache.has(from)) {
+      console.log('🔍 Analyse de la conversation pour détecter une commande...');
+
+      const { isComplete, orderData } = await detectOrder(conversationHistory);
+
+      if (isComplete && orderData) {
+        console.log('📦 COMMANDE DÉTECTÉE !');
+
+        // Marquer ce client comme ayant déjà une commande détectée
+        ordersDetectedCache.add(from);
+
+        // Transférer sur Telegram (modifications autorisées)
+        await forwardOrderToYvon(orderData, from);
+
+        // TODO: Extraire ctwa_clid du webhook WhatsApp si disponible (Click-to-WhatsApp Ads)
+        const ctwaClid = null;
+
+        // 1. TOUJOURS sauvegarder en base de données (pour export CSV Offline Conversions)
+        let savedConversion = null;
+        try {
+          savedConversion = await saveInitiateCheckout(orderData, from, ctwaClid);
+          console.log(`💾 Conversion sauvegardee en DB (ID: ${savedConversion.id})`);
+        } catch (dbError) {
+          console.error('⚠️ Erreur sauvegarde DB (non-bloquant):', dbError.message);
+        }
+
+        // 2. Meta CAPI temps reel - DESACTIVE (export CSV uniquement)
+        // Pour reactiver plus tard, decommenter ce bloc:
+        /*
+        try {
+          await trackInitiateCheckout(orderData, from, ctwaClid);
+          console.log('✅ Meta CAPI temps reel: succes');
+
+          if (savedConversion) {
+            await markAsSentToCapi(savedConversion.id);
+          }
+        } catch (capiError) {
+          console.log('⏭️ Meta CAPI temps reel: indisponible (sera dans CSV)');
+        }
+        */
+        console.log('📋 Commande sauvegardee - Export CSV via dashboard');
+
+        // 3. Enregistrer pour suivi Purchase apres livraison
+        registerPendingOrder(from, orderData, ctwaClid);
+
+        console.log('🎉 Commande traitée avec succès');
+      } else {
+        console.log('⏭️  Pas de commande complète détectée');
+      }
+    }
+
+  } catch (error) {
+    console.error('❌ Erreur traitement message:', error.message);
+
+    // En cas d'erreur, envoyer un message générique au client (si on a son numero)
+    if (customerPhone) {
+      try {
+        await sendWhatsAppMessage(
+          customerPhone,
+          "Désolé, je rencontre un problème technique. Je reviens vers toi dans quelques instants."
+        );
+      } catch (sendError) {
+        console.error('❌ Impossible d\'envoyer le message d\'erreur:', sendError.message);
+      }
+    }
+  }
+}
+
+/**
+ * Recuperer l'historique d'une conversation
+ * @param {string} phoneNumber - Numero de telephone
+ * @returns {Promise<Array>}
+ */
+export async function getConversationHistory(phoneNumber) {
+  // Verifier le cache d'abord
+  if (conversationsCache.has(phoneNumber)) {
+    return conversationsCache.get(phoneNumber);
+  }
+  // Sinon charger depuis DB
+  return await getConversationFromDB(phoneNumber);
+}
+
+/**
+ * Reinitialiser une conversation
+ * @param {string} phoneNumber - Numero de telephone
+ */
+export async function clearConversation(phoneNumber) {
+  // Supprimer du cache
+  conversationsCache.delete(phoneNumber);
+  // Note: On ne supprime pas de la DB pour garder l'historique dans le dashboard
+  console.log(`🗑️ Conversation supprimee du cache: ${phoneNumber}`);
+}

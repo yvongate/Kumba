@@ -1,0 +1,277 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+
+interface Message {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+  createdAt: string
+  isManual?: boolean
+}
+
+interface ConversationSummary {
+  customerPhone: string
+  lastMessage: string
+  lastMessageAt: string
+  messageCount: number
+}
+
+export default function Dashboard() {
+  const [conversations, setConversations] = useState<ConversationSummary[]>([])
+  const [selectedPhone, setSelectedPhone] = useState<string | null>(null)
+  const [messages, setMessages] = useState<Message[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [manualMessage, setManualMessage] = useState('')
+  const [sending, setSending] = useState(false)
+
+  // Charger la liste des conversations
+  useEffect(() => {
+    fetchConversations()
+    // Polling toutes les 5 secondes
+    const interval = setInterval(fetchConversations, 5000)
+    return () => clearInterval(interval)
+  }, [])
+
+  // Charger les messages quand on selectionne une conversation
+  useEffect(() => {
+    if (selectedPhone) {
+      fetchMessages(selectedPhone)
+      // Polling pour les nouveaux messages
+      const interval = setInterval(() => fetchMessages(selectedPhone), 3000)
+      return () => clearInterval(interval)
+    }
+  }, [selectedPhone])
+
+  async function fetchConversations() {
+    try {
+      const res = await fetch('/api/conversations')
+      const data = await res.json()
+      setConversations(data)
+      setLoading(false)
+    } catch (error) {
+      console.error('Erreur chargement conversations:', error)
+      setLoading(false)
+    }
+  }
+
+  async function fetchMessages(phone: string) {
+    try {
+      const res = await fetch(`/api/conversations/${encodeURIComponent(phone)}`)
+      const data = await res.json()
+      setMessages(data)
+    } catch (error) {
+      console.error('Erreur chargement messages:', error)
+    }
+  }
+
+  function formatPhone(phone: string): string {
+    // Formater le numero pour affichage
+    if (phone.startsWith('+225')) {
+      return phone.replace('+225', '+225 ')
+    }
+    return phone
+  }
+
+  function formatTime(dateStr: string): string {
+    const date = new Date(dateStr)
+    return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  }
+
+  function formatDate(dateStr: string): string {
+    const date = new Date(dateStr)
+    const today = new Date()
+    if (date.toDateString() === today.toDateString()) {
+      return 'Aujourd\'hui'
+    }
+    return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })
+  }
+
+  async function handleLogout() {
+    setLoggingOut(true)
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+      window.location.href = '/login'
+    } catch (error) {
+      console.error('Erreur déconnexion:', error)
+      setLoggingOut(false)
+    }
+  }
+
+  async function sendManualMessage() {
+    if (!selectedPhone || !manualMessage.trim()) return
+
+    setSending(true)
+    try {
+      const res = await fetch(`/api/conversations/${encodeURIComponent(selectedPhone)}/send-manual`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ message: manualMessage.trim() }),
+      })
+
+      if (!res.ok) {
+        throw new Error('Erreur envoi')
+      }
+
+      // Recharger les messages pour voir le nouveau message
+      await fetchMessages(selectedPhone)
+
+      // Vider le champ
+      setManualMessage('')
+
+    } catch (error) {
+      console.error('Erreur envoi message:', error)
+      alert('Erreur lors de l\'envoi du message')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <div className="flex h-screen">
+      {/* Sidebar - Liste des conversations */}
+      <div className="w-1/3 max-w-md bg-white border-r border-gray-200 flex flex-col">
+        {/* Header */}
+        <div className="p-4 bg-gray-50 border-b">
+          <div className="flex justify-between items-center">
+            <div>
+              <h1 className="text-xl font-bold text-green-600">Kumba Dashboard</h1>
+              <p className="text-sm text-gray-500">{conversations.length} conversation(s)</p>
+            </div>
+            <div className="flex gap-2">
+              <a
+                href="/commandes"
+                className="px-3 py-1 bg-green-600 text-white text-sm rounded hover:bg-green-700"
+              >
+                Commandes
+              </a>
+              <button
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700 disabled:bg-gray-400"
+              >
+                {loggingOut ? 'Déconnexion...' : 'Déconnexion'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Liste des conversations */}
+        <div className="flex-1 overflow-y-auto">
+          {loading ? (
+            <div className="p-4 text-center text-gray-500">Chargement...</div>
+          ) : conversations.length === 0 ? (
+            <div className="p-4 text-center text-gray-500">
+              Aucune conversation
+            </div>
+          ) : (
+            conversations.map((conv) => (
+              <div
+                key={conv.customerPhone}
+                onClick={() => setSelectedPhone(conv.customerPhone)}
+                className={`p-4 border-b cursor-pointer hover:bg-gray-50 ${
+                  selectedPhone === conv.customerPhone ? 'bg-green-50' : ''
+                }`}
+              >
+                <div className="flex justify-between items-start">
+                  <div className="font-medium text-gray-900">
+                    {formatPhone(conv.customerPhone)}
+                  </div>
+                  <div className="text-xs text-gray-400">
+                    {formatDate(conv.lastMessageAt)}
+                  </div>
+                </div>
+                <div className="text-sm text-gray-500 truncate mt-1">
+                  {conv.lastMessage}
+                </div>
+                <div className="text-xs text-gray-400 mt-1">
+                  {conv.messageCount} messages
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Zone principale - Messages */}
+      <div className="flex-1 flex flex-col bg-gray-100">
+        {selectedPhone ? (
+          <>
+            {/* Header conversation */}
+            <div className="p-4 bg-white border-b flex items-center">
+              <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center text-white font-bold mr-3">
+                {selectedPhone.slice(-2)}
+              </div>
+              <div>
+                <div className="font-medium">{formatPhone(selectedPhone)}</div>
+                <div className="text-sm text-gray-500">WhatsApp</div>
+              </div>
+            </div>
+
+            {/* Messages */}
+            <div
+              className="flex-1 overflow-y-auto p-4"
+              style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg width=\'60\' height=\'60\' viewBox=\'0 0 60 60\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cg fill=\'none\' fill-rule=\'evenodd\'%3E%3Cg fill=\'%23e5ddd5\' fill-opacity=\'0.4\'%3E%3Cpath d=\'M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")' }}
+            >
+              {messages.map((msg) => (
+                <div
+                  key={msg.id}
+                  className={`message-bubble shadow-sm ${
+                    msg.role === 'user' ? 'message-user' : 'message-assistant'
+                  }`}
+                >
+                  <div className="text-sm whitespace-pre-wrap">{msg.content}</div>
+                  <div className="flex items-center justify-between mt-1">
+                    <div className="text-xs text-gray-400">
+                      {formatTime(msg.createdAt)}
+                    </div>
+                    {msg.isManual && (
+                      <div className="text-xs bg-orange-100 text-orange-600 px-2 py-0.5 rounded">
+                        Manuel
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Formulaire envoi message manuel */}
+            <div className="p-4 bg-white border-t">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={manualMessage}
+                  onChange={(e) => setManualMessage(e.target.value)}
+                  onKeyPress={(e) => e.key === 'Enter' && !sending && sendManualMessage()}
+                  placeholder="Intervenir dans la conversation..."
+                  disabled={sending}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none disabled:bg-gray-100"
+                />
+                <button
+                  onClick={sendManualMessage}
+                  disabled={sending || !manualMessage.trim()}
+                  className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed font-medium"
+                >
+                  {sending ? 'Envoi...' : 'Envoyer'}
+                </button>
+              </div>
+              <p className="text-xs text-gray-500 mt-2">
+                Le client verra ce message comme venant de Kumba (intervention invisible)
+              </p>
+            </div>
+          </>
+        ) : (
+          <div className="flex-1 flex items-center justify-center text-gray-400">
+            <div className="text-center">
+              <div className="text-6xl mb-4">💬</div>
+              <div>Selectionne une conversation</div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

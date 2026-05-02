@@ -1,0 +1,65 @@
+// Prisma Schema - Dashboard Kumba
+// Pointe vers la meme base de donnees que agent-baobab sur Railway
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Table des conversions Meta CAPI (lecture seule pour le dashboard)
+model Conversion {
+  id               Int       @id @default(autoincrement())
+  eventId          String    @unique
+  eventName        String
+  eventTime        Int
+
+  customerPhoneHash String
+  customerPhoneRaw  String?
+  firstNameHash     String?
+  lastNameHash      String?
+  city              String?
+  country           String   @default("ci")
+
+  orderValue       Float
+  orderQuantity    Int
+  currency         String   @default("XOF")
+  productName      String   @default("Poudre de Baobab Bio")
+  contentType      String   @default("product")
+  contentId        String   @default("baobab_500g")
+
+  ctwaClid         String?
+
+  exportedAt       DateTime?
+  sentToCapiAt     DateTime?
+
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([eventName])
+  @@index([exportedAt])
+  @@index([sentToCapiAt])
+  @@index([customerPhoneRaw])
+}
+
+// Table des conversations WhatsApp
+model Conversation {
+  id            Int      @id @default(autoincrement())
+  customerPhone String
+  role          String
+  content       String
+  isManual      Boolean  @default(false)
+
+  // Pricing dynamique selon source ad
+  adSource      String?
+  pricingTier   String?
+
+  createdAt     DateTime @default(now())
+
+  @@index([customerPhone])
+  @@index([adSource])
+  @@index([pricingTier])
+}

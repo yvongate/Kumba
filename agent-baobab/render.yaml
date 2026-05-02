@@ -1,0 +1,67 @@
+services:
+  # Backend Node.js - Agent Baobab
+  - type: web
+    name: agent-baobab-backend
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm install && npx prisma generate
+    startCommand: npx prisma migrate deploy && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: DATABASE_URL
+        fromDatabase:
+          name: agent-baobab-db
+          property: connectionString
+      - key: CLAUDE_API_KEY
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_BUSINESS_ACCOUNT_ID
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_TEST_NUMBER
+        sync: false
+      - key: WHATSAPP_TEMPLATE_NAME
+        value: kumba_welcome
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: YVON_WHATSAPP_NUMBER
+        sync: false
+      - key: META_DATASET_ID
+        sync: false
+      - key: META_CAPI_ACCESS_TOKEN
+        sync: false
+      - key: META_TEST_EVENT_CODE
+        sync: false
+      - key: PRODUCT_NAME
+        value: Poudre de Baobab Bio
+      - key: PRODUCT_PRICE_500G
+        value: 12000
+      - key: PRODUCT_CURRENCY
+        value: FCFA
+      - key: PRODUCT_FORMATS
+        value: 500g
+      - key: DELIVERY_ZONE
+        value: Abidjan
+      - key: WEBHOOK_VERIFY_TOKEN
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+
+databases:
+  # PostgreSQL Database
+  - name: agent-baobab-db
+    databaseName: kumba_db
+    region: frankfurt
+    plan: free
+    ipAllowList: []
