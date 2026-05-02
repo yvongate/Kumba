@@ -60,3 +60,9 @@ exports/
 
 # Vercel
 .vercel
+
+# Development tools (local only - not needed for deployment)
+.claude/
+.cursor/
+_bmad/
+_bmad-output/
