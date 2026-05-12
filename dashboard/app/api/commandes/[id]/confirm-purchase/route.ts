@@ -51,6 +51,15 @@ export async function POST(
       )
     }
 
+    // Marquer la commande comme livree dans la DB
+    const updatedCheckout = await prisma.conversion.update({
+      where: { id: conversionId },
+      data: {
+        deliveryStatus: 'delivered',
+        deliveredAt: new Date(),
+      },
+    })
+
     // Creer l'evenement Purchase avec les memes donnees
     const eventTime = Math.floor(Date.now() / 1000)
     const eventId = `Purchase_${initiateCheckout.customerPhoneRaw}_${eventTime}`
@@ -66,6 +75,9 @@ export async function POST(
         lastNameHash: initiateCheckout.lastNameHash,
         city: initiateCheckout.city,
         country: initiateCheckout.country,
+        customerName: initiateCheckout.customerName,
+        deliveryAddress: initiateCheckout.deliveryAddress,
+        deliveryPhone: initiateCheckout.deliveryPhone,
         orderValue: initiateCheckout.orderValue,
         orderQuantity: initiateCheckout.orderQuantity,
         currency: initiateCheckout.currency,
@@ -73,6 +85,8 @@ export async function POST(
         contentType: initiateCheckout.contentType,
         contentId: initiateCheckout.contentId,
         ctwaClid: initiateCheckout.ctwaClid,
+        deliveryStatus: 'delivered',
+        deliveredAt: new Date(),
       },
     })
 
@@ -82,6 +96,7 @@ export async function POST(
     return NextResponse.json({
       success: true,
       purchase,
+      initiateCheckout: updatedCheckout,
     })
   } catch (error) {
     console.error('Erreur confirmation Purchase:', error)

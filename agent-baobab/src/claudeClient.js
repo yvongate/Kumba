@@ -69,3 +69,43 @@ export function formatConversationHistory(messages) {
     content: msg.content,
   }));
 }
+
+/**
+ * Envoyer un message a Claude avec un prompt systeme personnalise
+ * Utilise pour les relances avec un prompt different
+ * @param {string} userMessage - Message/instruction
+ * @param {string} customSystemPrompt - Prompt systeme personnalise
+ * @param {Array} conversationHistory - Historique optionnel
+ * @returns {Promise<{response: string, usage: object}>}
+ */
+export async function sendMessageWithCustomPrompt(userMessage, customSystemPrompt, conversationHistory = []) {
+  try {
+    const messages = [
+      ...conversationHistory,
+      {
+        role: 'user',
+        content: userMessage,
+      },
+    ];
+
+    const message = await anthropic.messages.create({
+      model: config.claude.model,
+      max_tokens: 500, // Messages de relance courts
+      system: customSystemPrompt,
+      messages: messages,
+    });
+
+    const responseText = message.content[0].text;
+
+    return {
+      response: responseText,
+      usage: {
+        inputTokens: message.usage.input_tokens,
+        outputTokens: message.usage.output_tokens,
+      },
+    };
+  } catch (error) {
+    console.error('❌ Erreur lors de l\'appel à Claude:', error.message);
+    throw error;
+  }
+}

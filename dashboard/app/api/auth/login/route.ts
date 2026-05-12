@@ -1,14 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { SignJWT } from 'jose'
 
-// Identifiants de connexion (hardcoded comme demandé)
-const ADMIN_EMAIL = 'Kouahoyvonmail@gmail.com'
-const ADMIN_PASSWORD = 'Eveille2024'
+// Identifiants de connexion (depuis variables d'environnement)
+const ADMIN_EMAIL = process.env.DASHBOARD_EMAIL || 'admin@example.com'
+const ADMIN_PASSWORD = process.env.DASHBOARD_PASSWORD || 'changeme'
 
-// Secret pour signer le JWT (généré aléatoirement - à mettre en .env en production)
+// Secret pour signer le JWT
 const JWT_SECRET = new TextEncoder().encode(
   process.env.JWT_SECRET || 'kumba-dashboard-secret-key-change-in-production-2025'
 )
+
+// Validation au démarrage
+if (!process.env.DASHBOARD_EMAIL || !process.env.DASHBOARD_PASSWORD) {
+  console.warn('⚠️ DASHBOARD_EMAIL ou DASHBOARD_PASSWORD non définis - utilisation valeurs par défaut (INSECURE)')
+}
+if (!process.env.JWT_SECRET) {
+  console.warn('⚠️ JWT_SECRET non défini - utilisation valeur par défaut (INSECURE)')
+}
 
 export async function POST(request: NextRequest) {
   try {

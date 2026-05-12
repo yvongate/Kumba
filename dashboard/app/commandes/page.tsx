@@ -190,8 +190,11 @@ export default function CommandesPage() {
                 {exporting ? 'Export en cours...' : `Exporter CSV (${commandesNonExportees})`}
               </button>
             )}
+            <Link href="/relances" className="text-purple-600 hover:text-purple-800">
+              Relances
+            </Link>
             <Link href="/" className="text-green-600 hover:text-green-800">
-              Retour aux conversations
+              Conversations
             </Link>
             <button
               onClick={handleLogout}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'next/navigation'
 
 interface Message {
   id: number
@@ -18,6 +19,7 @@ interface ConversationSummary {
 }
 
 export default function Dashboard() {
+  const searchParams = useSearchParams()
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [selectedPhone, setSelectedPhone] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
@@ -25,6 +27,14 @@ export default function Dashboard() {
   const [loggingOut, setLoggingOut] = useState(false)
   const [manualMessage, setManualMessage] = useState('')
   const [sending, setSending] = useState(false)
+
+  // Lire le parametre phone de l'URL (depuis la page relances)
+  useEffect(() => {
+    const phoneParam = searchParams.get('phone')
+    if (phoneParam) {
+      setSelectedPhone(phoneParam)
+    }
+  }, [searchParams])
 
   // Charger la liste des conversations
   useEffect(() => {
@@ -147,6 +157,12 @@ export default function Dashboard() {
                 className="px-3 py-1 bg-green-600 text-white text-sm rounded hover:bg-green-700"
               >
                 Commandes
+              </a>
+              <a
+                href="/relances"
+                className="px-3 py-1 bg-purple-600 text-white text-sm rounded hover:bg-purple-700"
+              >
+                Relances
               </a>
               <button
                 onClick={handleLogout}

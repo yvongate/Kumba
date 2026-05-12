@@ -76,6 +76,10 @@ export async function saveConversion(eventName, orderData, customerPhone, ctwaCl
       lastNameHash: hashValue(lastName),
       city,
       country: 'ci',
+      // Donnees livraison (pour dashboard et relances IA)
+      customerName: fullName || null,
+      deliveryAddress: address || null,
+      deliveryPhone: phone || customerPhone || null,
       orderValue,
       orderQuantity: quantity,
       currency: 'XOF',

@@ -26,6 +26,11 @@ model Conversion {
   city              String?            // Ville (texte clair)
   country           String   @default("ci") // Code pays ISO
 
+  // Donnees livraison (pour dashboard, livreur, et relances IA)
+  customerName      String?            // Nom complet clair: "Marie Koné"
+  deliveryAddress   String?            // Adresse complete: "Yopougon marché, près pharmacie"
+  deliveryPhone     String?            // Tel livraison (peut être différent du WhatsApp)
+
   // Donnees commande
   orderValue       Float               // Prix total FCFA
   orderQuantity    Int                 // Nombre de sachets
@@ -41,6 +46,13 @@ model Conversion {
   exportedAt       DateTime?           // Date export CSV (null = pas encore exporte)
   sentToCapiAt     DateTime?           // Date envoi CAPI temps reel (null = pas envoye)
 
+  // Relance client
+  followUpSentAt   DateTime?           // Date de la derniere relance (null = pas encore relance)
+
+  // Statut de livraison (pour tracking Purchase)
+  deliveryStatus   String?   @default("pending") // "pending", "delivered", "cancelled"
+  deliveredAt      DateTime?           // Date de livraison confirmee
+
   // Metadata
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -49,6 +61,8 @@ model Conversion {
   @@index([exportedAt])
   @@index([sentToCapiAt])
   @@index([customerPhoneRaw])
+  @@index([followUpSentAt])
+  @@index([deliveryStatus])
 }
 
 // Table des conversations WhatsApp (bonus - remplace Map en memoire)

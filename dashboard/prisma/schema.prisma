@@ -24,6 +24,10 @@ model Conversion {
   city              String?
   country           String   @default("ci")
 
+  customerName      String?
+  deliveryAddress   String?
+  deliveryPhone     String?
+
   orderValue       Float
   orderQuantity    Int
   currency         String   @default("XOF")
@@ -36,6 +40,13 @@ model Conversion {
   exportedAt       DateTime?
   sentToCapiAt     DateTime?
 
+  // Relance client
+  followUpSentAt   DateTime?  // Date de la dernière relance
+
+  // Statut de livraison (pour tracking Purchase)
+  deliveryStatus   String?   @default("pending") // "pending", "delivered", "cancelled"
+  deliveredAt      DateTime?           // Date de livraison confirmee
+
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -43,6 +54,8 @@ model Conversion {
   @@index([exportedAt])
   @@index([sentToCapiAt])
   @@index([customerPhoneRaw])
+  @@index([followUpSentAt])
+  @@index([deliveryStatus])
 }
 
 // Table des conversations WhatsApp

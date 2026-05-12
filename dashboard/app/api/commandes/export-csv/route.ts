@@ -16,6 +16,23 @@ function escapeCsvValue(value: string | number | null | undefined): string {
   return str
 }
 
+/**
+ * Formater le numero de telephone au format E.164 sans le +
+ * Meta requiert ce format pour l'upload manuel: 2250701234567
+ */
+function formatPhoneForMeta(phone: string | null): string {
+  if (!phone) return ''
+  // Enlever le + au debut, espaces, tirets, parentheses
+  return phone.replace(/^\+/, '').replace(/[\s\-\(\)]/g, '')
+}
+
+/**
+ * Convertir timestamp Unix en format ISO 8601 pour Meta
+ */
+function formatEventTime(unixTimestamp: number): string {
+  return new Date(unixTimestamp * 1000).toISOString()
+}
+
 export async function GET() {
   try {
     // Recuperer toutes les conversions non exportees
@@ -35,36 +52,30 @@ export async function GET() {
       )
     }
 
-    // Generer le CSV selon le format Meta Offline Conversions
+    // Generer le CSV selon le format Meta Offline Conversions (upload manuel)
+    // Pour l'upload manuel, Meta hash les donnees automatiquement
+    // Le telephone seul suffit pour un bon matching (~60-70%)
     const headers = [
       'event_name',
       'event_time',
-      'event_id',
+      'order_id',
       'phone',
-      'fn',
-      'ln',
       'ct',
       'country',
       'value',
       'currency',
-      'content_type',
-      'content_ids',
     ].join(',')
 
     const rows = conversions.map((conv) => {
       return [
         escapeCsvValue(conv.eventName),
-        escapeCsvValue(conv.eventTime),
-        escapeCsvValue(conv.eventId),
-        escapeCsvValue(conv.customerPhoneHash),
-        escapeCsvValue(conv.firstNameHash),
-        escapeCsvValue(conv.lastNameHash),
+        escapeCsvValue(formatEventTime(conv.eventTime)),
+        escapeCsvValue(conv.eventId), // Utilise comme order_id pour eviter doublons
+        escapeCsvValue(formatPhoneForMeta(conv.customerPhoneRaw)),
         escapeCsvValue(conv.city?.toLowerCase()),
         escapeCsvValue(conv.country),
         escapeCsvValue(conv.orderValue),
         escapeCsvValue(conv.currency),
-        escapeCsvValue(conv.contentType),
-        escapeCsvValue(conv.contentId),
       ].join(',')
     })
 

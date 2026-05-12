@@ -130,15 +130,58 @@ app.post('/api/send-manual', async (req, res) => {
   }
 });
 
+// POST /api/follow-up - Envoyer une relance à un client
+app.post('/api/follow-up', async (req, res) => {
+  try {
+    const { phone, conversionId } = req.body;
+
+    if (!phone || !conversionId) {
+      return res.status(400).json({ error: 'Phone et conversionId requis' });
+    }
+
+    const { sendFollowUp } = await import('./followUpHandler.js');
+    const result = await sendFollowUp(phone, conversionId);
+
+    res.json(result);
+  } catch (error) {
+    console.error('❌ Erreur relance:', error);
+    res.status(500).json({ error: 'Erreur serveur', details: error.message });
+  }
+});
+
+// POST /api/follow-up/bulk - Envoyer des relances à plusieurs clients
+app.post('/api/follow-up/bulk', async (req, res) => {
+  try {
+    const { clients } = req.body;
+
+    if (!clients || !Array.isArray(clients) || clients.length === 0) {
+      return res.status(400).json({ error: 'Liste de clients requise' });
+    }
+
+    const { sendBulkFollowUp } = await import('./followUpHandler.js');
+    const result = await sendBulkFollowUp(clients);
+
+    res.json(result);
+  } catch (error) {
+    console.error('❌ Erreur relances bulk:', error);
+    res.status(500).json({ error: 'Erreur serveur', details: error.message });
+  }
+});
+
 // Démarrer le serveur
 const PORT = config.app.port;
 
 app.listen(PORT, () => {
+  // Construire l'URL de base selon l'environnement
+  const baseUrl = config.app.env === 'production' && process.env.RENDER_EXTERNAL_HOSTNAME
+    ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}`
+    : `http://localhost:${PORT}`;
+
   console.log('🌳 Agent Baobab WhatsApp - Kumba');
   console.log('================================');
   console.log(`✅ Serveur démarré sur port ${PORT}`);
-  console.log(`📱 Webhook: http://localhost:${PORT}/webhook`);
-  console.log(`❤️  Health check: http://localhost:${PORT}/health`);
+  console.log(`📱 Webhook: ${baseUrl}/webhook`);
+  console.log(`❤️  Health check: ${baseUrl}/health`);
   console.log(`🤖 Modèle: ${config.claude.model}`);
   console.log(`📍 Zone: ${config.product.deliveryZone}`);
   console.log('');
