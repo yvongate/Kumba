@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 
 interface Message {
@@ -18,8 +18,21 @@ interface ConversationSummary {
   messageCount: number
 }
 
-export default function Dashboard() {
+// Composant qui gère les search params
+function PhoneParamReader({ onPhoneDetected }: { onPhoneDetected: (phone: string) => void }) {
   const searchParams = useSearchParams()
+
+  useEffect(() => {
+    const phoneParam = searchParams.get('phone')
+    if (phoneParam) {
+      onPhoneDetected(phoneParam)
+    }
+  }, [searchParams, onPhoneDetected])
+
+  return null
+}
+
+function DashboardContent() {
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [selectedPhone, setSelectedPhone] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
@@ -27,14 +40,6 @@ export default function Dashboard() {
   const [loggingOut, setLoggingOut] = useState(false)
   const [manualMessage, setManualMessage] = useState('')
   const [sending, setSending] = useState(false)
-
-  // Lire le parametre phone de l'URL (depuis la page relances)
-  useEffect(() => {
-    const phoneParam = searchParams.get('phone')
-    if (phoneParam) {
-      setSelectedPhone(phoneParam)
-    }
-  }, [searchParams])
 
   // Charger la liste des conversations
   useEffect(() => {
@@ -288,6 +293,23 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+      {/* Lire le paramètre phone de l'URL */}
+      <Suspense fallback={null}>
+        <PhoneParamReader onPhoneDetected={setSelectedPhone} />
+      </Suspense>
     </div>
+  )
+}
+
+// Export principal avec Suspense
+export default function Dashboard() {
+  return (
+    <Suspense fallback={
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-gray-500">Chargement...</div>
+      </div>
+    }>
+      <DashboardContent />
+    </Suspense>
   )
 }
