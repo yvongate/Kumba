@@ -8,14 +8,22 @@ import prisma from './prismaClient.js';
  * @returns {Promise<object>}
  */
 export async function saveMessage(customerPhone, role, content) {
-  const message = await prisma.conversation.create({
-    data: {
-      customerPhone,
-      role,
-      content,
-    },
-  });
-  return message;
+  try {
+    console.log(`💾 Tentative sauvegarde message: ${role} pour ${customerPhone.slice(-4)}`);
+    const message = await prisma.conversation.create({
+      data: {
+        customerPhone,
+        role,
+        content,
+      },
+    });
+    console.log(`✅ Message sauvegardé en DB (ID: ${message.id})`);
+    return message;
+  } catch (error) {
+    console.error('❌ Erreur sauvegarde message en DB:', error.message);
+    console.error('Stack:', error.stack);
+    throw error;
+  }
 }
 
 /**

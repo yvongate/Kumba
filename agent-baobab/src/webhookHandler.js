@@ -103,7 +103,11 @@ export async function handleIncomingMessage(body) {
     });
 
     // Sauvegarder le message client en DB (pour le dashboard)
-    await saveMessage(from, 'user', messageText);
+    try {
+      await saveMessage(from, 'user', messageText);
+    } catch (dbError) {
+      console.error('⚠️ Erreur sauvegarde message client (non-bloquant):', dbError.message);
+    }
 
     // Envoyer a Claude pour obtenir la reponse de Kumba
     console.log('🤖 Envoi à Claude...');
@@ -116,7 +120,11 @@ export async function handleIncomingMessage(body) {
     });
 
     // Sauvegarder la reponse Kumba en DB (pour le dashboard)
-    await saveMessage(from, 'assistant', claudeResponse.response);
+    try {
+      await saveMessage(from, 'assistant', claudeResponse.response);
+    } catch (dbError) {
+      console.error('⚠️ Erreur sauvegarde réponse Kumba (non-bloquant):', dbError.message);
+    }
 
     // Mettre a jour le cache
     conversationsCache.set(from, conversationHistory);
