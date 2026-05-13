@@ -35,18 +35,10 @@ export async function POST(
       )
     }
 
-    // Verifier si Purchase existe deja pour ce client/timestamp
-    const existingPurchase = await prisma.conversion.findFirst({
-      where: {
-        eventName: 'Purchase',
-        customerPhoneRaw: initiateCheckout.customerPhoneRaw,
-        eventTime: initiateCheckout.eventTime,
-      },
-    })
-
-    if (existingPurchase) {
+    // Verifier si cet InitiateCheckout a deja ete livre
+    if (initiateCheckout.deliveryStatus === 'delivered') {
       return NextResponse.json(
-        { error: 'Purchase deja enregistre pour cette commande' },
+        { error: 'Cette commande a deja ete marquee comme livree' },
         { status: 400 }
       )
     }

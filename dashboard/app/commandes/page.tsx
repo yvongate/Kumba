@@ -7,10 +7,13 @@ interface Commande {
   id: number
   eventName: string
   customerPhone: string
+  customerName: string
   city: string
+  deliveryAddress: string
   orderValue: number
   orderQuantity: number
   currency: string
+  deliveryStatus: string
   exportedAt: string | null
   sentToCapiAt: string | null
   createdAt: string
@@ -274,10 +277,12 @@ export default function CommandesPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {cmd.customerPhone}
+                      <div className="font-medium">{cmd.customerName}</div>
+                      <div className="text-xs text-gray-400">{cmd.customerPhone}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {cmd.city}
+                    <td className="px-6 py-4 text-sm text-gray-500">
+                      <div>{cmd.city}</div>
+                      <div className="text-xs text-gray-400">{cmd.deliveryAddress}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {cmd.orderQuantity} sachet(s)
@@ -306,7 +311,7 @@ export default function CommandesPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex gap-2">
-                        {cmd.eventName === 'InitiateCheckout' && (
+                        {cmd.eventName === 'InitiateCheckout' && cmd.deliveryStatus !== 'delivered' && (
                           <button
                             onClick={() => confirmPurchase(cmd.id)}
                             disabled={confirming[cmd.id]}
@@ -314,6 +319,11 @@ export default function CommandesPage() {
                           >
                             {confirming[cmd.id] ? 'En cours...' : 'Marquer livre'}
                           </button>
+                        )}
+                        {cmd.eventName === 'InitiateCheckout' && cmd.deliveryStatus === 'delivered' && (
+                          <span className="px-3 py-1 text-xs bg-gray-200 text-gray-600 rounded">
+                            Deja livre
+                          </span>
                         )}
                         <button
                           onClick={() => deleteCommande(cmd.id)}
