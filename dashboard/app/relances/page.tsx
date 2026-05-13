@@ -24,7 +24,7 @@ export default function RelancesPage() {
 
   async function fetchMonths() {
     try {
-      const res = await fetch('/api/relances')
+      const res = await fetch('/api/relances', { cache: 'no-store' })
       const data = await res.json()
       setMonths(data)
       setLoading(false)

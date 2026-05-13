@@ -49,7 +49,7 @@ export default function MonthClientsPage() {
 
   async function fetchClients() {
     try {
-      const res = await fetch(`/api/relances/${month}`)
+      const res = await fetch(`/api/relances/${month}`, { cache: 'no-store' })
       const result = await res.json()
       setData(result)
       setLoading(false)
@@ -74,6 +74,7 @@ export default function MonthClientsPage() {
           phone: client.phone,
           conversionId: client.id,
         }),
+        cache: 'no-store',
       })
 
       if (!res.ok) {
@@ -117,6 +118,7 @@ export default function MonthClientsPage() {
             conversionId: c.id,
           })),
         }),
+        cache: 'no-store',
       })
 
       if (!res.ok) {

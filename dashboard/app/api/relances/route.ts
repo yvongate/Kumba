@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
+// Désactiver le cache
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 /**
  * GET /api/relances
  * Liste des mois avec des purchases, groupés par mois

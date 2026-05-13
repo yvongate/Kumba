@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
+// Désactiver le cache
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 /**
  * DELETE /api/commandes/[id]
  * Supprimer un événement de conversion

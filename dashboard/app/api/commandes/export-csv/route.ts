@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 
+// Désactiver le cache
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
 /**
  * Echapper une valeur pour le format CSV
  * Protege contre l'injection CSV et les caracteres speciaux

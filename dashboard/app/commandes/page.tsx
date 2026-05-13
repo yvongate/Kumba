@@ -43,7 +43,7 @@ export default function CommandesPage() {
 
   async function fetchCommandes() {
     try {
-      const res = await fetch('/api/commandes')
+      const res = await fetch('/api/commandes', { cache: 'no-store' })
       const data = await res.json()
       setCommandes(data)
       setLoading(false)
@@ -76,6 +76,7 @@ export default function CommandesPage() {
     try {
       const res = await fetch(`/api/commandes/${commandeId}/confirm-purchase`, {
         method: 'POST',
+        cache: 'no-store',
       })
 
       if (!res.ok) {
@@ -104,6 +105,7 @@ export default function CommandesPage() {
     try {
       const res = await fetch(`/api/commandes/${commandeId}`, {
         method: 'DELETE',
+        cache: 'no-store',
       })
 
       if (!res.ok) {
@@ -126,7 +128,7 @@ export default function CommandesPage() {
     setExporting(true)
 
     try {
-      const res = await fetch('/api/commandes/export-csv')
+      const res = await fetch('/api/commandes/export-csv', { cache: 'no-store' })
 
       if (!res.ok) {
         const error = await res.json()

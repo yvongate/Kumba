@@ -61,7 +61,7 @@ function DashboardContent() {
 
   async function fetchConversations() {
     try {
-      const res = await fetch('/api/conversations')
+      const res = await fetch('/api/conversations', { cache: 'no-store' })
       const data = await res.json()
       setConversations(data)
       setLoading(false)
@@ -73,7 +73,7 @@ function DashboardContent() {
 
   async function fetchMessages(phone: string) {
     try {
-      const res = await fetch(`/api/conversations/${encodeURIComponent(phone)}`)
+      const res = await fetch(`/api/conversations/${encodeURIComponent(phone)}`, { cache: 'no-store' })
       const data = await res.json()
       setMessages(data)
     } catch (error) {
