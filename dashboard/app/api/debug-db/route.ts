@@ -7,6 +7,28 @@ export async function GET() {
     const conversationCount = await prisma.conversation.count()
     const conversionCount = await prisma.conversion.count()
 
+    // Compter par type
+    const initiateCheckoutCount = await prisma.conversion.count({
+      where: { eventName: 'InitiateCheckout' }
+    })
+    const purchaseCount = await prisma.conversion.count({
+      where: { eventName: 'Purchase' }
+    })
+
+    // Récupérer toutes les conversions pour debug
+    const allConversions = await prisma.conversion.findMany({
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        eventName: true,
+        customerName: true,
+        orderValue: true,
+        deliveryStatus: true,
+        deliveredAt: true,
+        createdAt: true,
+      }
+    })
+
     // Récupérer 3 dernières conversations pour debug
     const lastConversations = await prisma.conversation.findMany({
       take: 3,
@@ -26,7 +48,10 @@ export async function GET() {
       counts: {
         conversations: conversationCount,
         conversions: conversionCount,
+        initiateCheckout: initiateCheckoutCount,
+        purchase: purchaseCount,
       },
+      allConversions,
       lastConversations,
       databaseUrl: process.env.DATABASE_URL?.substring(0, 30) + '...',
     })
