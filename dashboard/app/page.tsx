@@ -40,6 +40,7 @@ function DashboardContent() {
   const [loggingOut, setLoggingOut] = useState(false)
   const [manualMessage, setManualMessage] = useState('')
   const [sending, setSending] = useState(false)
+  const [showSidebar, setShowSidebar] = useState(true)
 
   // Charger la liste des conversations
   useEffect(() => {
@@ -145,36 +146,50 @@ function DashboardContent() {
     }
   }
 
+  // Sur mobile, cacher la sidebar quand une conversation est sélectionnée
+  const handleSelectPhone = (phone: string) => {
+    setSelectedPhone(phone)
+    // Sur mobile, cacher la sidebar
+    if (window.innerWidth < 768) {
+      setShowSidebar(false)
+    }
+  }
+
+  const handleBackToList = () => {
+    setShowSidebar(true)
+    setSelectedPhone(null)
+  }
+
   return (
     <div className="flex h-screen">
       {/* Sidebar - Liste des conversations */}
-      <div className="w-1/3 max-w-md bg-white border-r border-gray-200 flex flex-col">
+      <div className={`${showSidebar ? 'flex' : 'hidden'} md:flex w-full md:w-1/3 md:max-w-md bg-white border-r border-gray-200 flex-col`}>
         {/* Header */}
-        <div className="p-4 bg-gray-50 border-b">
-          <div className="flex justify-between items-center">
+        <div className="p-3 md:p-4 bg-gray-50 border-b">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
             <div>
-              <h1 className="text-xl font-bold text-green-600">Kumba Dashboard</h1>
-              <p className="text-sm text-gray-500">{conversations.length} conversation(s)</p>
+              <h1 className="text-lg md:text-xl font-bold text-green-600">Kumba Dashboard</h1>
+              <p className="text-xs md:text-sm text-gray-500">{conversations.length} conversation(s)</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-1 md:gap-2">
               <a
                 href="/commandes"
-                className="px-3 py-1 bg-green-600 text-white text-sm rounded hover:bg-green-700"
+                className="px-2 md:px-3 py-1 bg-green-600 text-white text-xs md:text-sm rounded hover:bg-green-700"
               >
                 Commandes
               </a>
               <a
                 href="/relances"
-                className="px-3 py-1 bg-purple-600 text-white text-sm rounded hover:bg-purple-700"
+                className="px-2 md:px-3 py-1 bg-purple-600 text-white text-xs md:text-sm rounded hover:bg-purple-700"
               >
                 Relances
               </a>
               <button
                 onClick={handleLogout}
                 disabled={loggingOut}
-                className="px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700 disabled:bg-gray-400"
+                className="px-2 md:px-3 py-1 bg-red-600 text-white text-xs md:text-sm rounded hover:bg-red-700 disabled:bg-gray-400"
               >
-                {loggingOut ? 'Déconnexion...' : 'Déconnexion'}
+                {loggingOut ? '...' : 'Déco'}
               </button>
             </div>
           </div>
@@ -192,8 +207,8 @@ function DashboardContent() {
             conversations.map((conv) => (
               <div
                 key={conv.customerPhone}
-                onClick={() => setSelectedPhone(conv.customerPhone)}
-                className={`p-4 border-b cursor-pointer hover:bg-gray-50 ${
+                onClick={() => handleSelectPhone(conv.customerPhone)}
+                className={`p-3 md:p-4 border-b cursor-pointer hover:bg-gray-50 ${
                   selectedPhone === conv.customerPhone ? 'bg-green-50' : ''
                 }`}
               >
@@ -218,17 +233,26 @@ function DashboardContent() {
       </div>
 
       {/* Zone principale - Messages */}
-      <div className="flex-1 flex flex-col bg-gray-100">
+      <div className={`${!showSidebar || selectedPhone ? 'flex' : 'hidden'} md:flex flex-1 flex-col bg-gray-100`}>
         {selectedPhone ? (
           <>
             {/* Header conversation */}
-            <div className="p-4 bg-white border-b flex items-center">
-              <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center text-white font-bold mr-3">
+            <div className="p-3 md:p-4 bg-white border-b flex items-center">
+              {/* Bouton retour sur mobile */}
+              <button
+                onClick={handleBackToList}
+                className="md:hidden mr-2 p-1 text-gray-600 hover:text-gray-900"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <div className="w-8 h-8 md:w-10 md:h-10 bg-green-500 rounded-full flex items-center justify-center text-white font-bold mr-2 md:mr-3 text-sm md:text-base">
                 {selectedPhone.slice(-2)}
               </div>
               <div>
-                <div className="font-medium">{formatPhone(selectedPhone)}</div>
-                <div className="text-sm text-gray-500">WhatsApp</div>
+                <div className="font-medium text-sm md:text-base">{formatPhone(selectedPhone)}</div>
+                <div className="text-xs md:text-sm text-gray-500">WhatsApp</div>
               </div>
             </div>
 
@@ -260,32 +284,32 @@ function DashboardContent() {
             </div>
 
             {/* Formulaire envoi message manuel */}
-            <div className="p-4 bg-white border-t">
+            <div className="p-2 md:p-4 bg-white border-t">
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={manualMessage}
                   onChange={(e) => setManualMessage(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && !sending && sendManualMessage()}
-                  placeholder="Intervenir dans la conversation..."
+                  placeholder="Intervenir..."
                   disabled={sending}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none disabled:bg-gray-100"
+                  className="flex-1 px-3 md:px-4 py-2 text-sm md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none disabled:bg-gray-100"
                 />
                 <button
                   onClick={sendManualMessage}
                   disabled={sending || !manualMessage.trim()}
-                  className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed font-medium"
+                  className="px-3 md:px-6 py-2 bg-green-600 text-white text-sm md:text-base rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed font-medium"
                 >
-                  {sending ? 'Envoi...' : 'Envoyer'}
+                  {sending ? '...' : 'Envoyer'}
                 </button>
               </div>
-              <p className="text-xs text-gray-500 mt-2">
-                Le client verra ce message comme venant de Kumba (intervention invisible)
+              <p className="text-xs text-gray-500 mt-1 md:mt-2 hidden md:block">
+                Le client verra ce message comme venant de Kumba
               </p>
             </div>
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-gray-400">
+          <div className="hidden md:flex flex-1 items-center justify-center text-gray-400">
             <div className="text-center">
               <div className="text-6xl mb-4">💬</div>
               <div>Selectionne une conversation</div>

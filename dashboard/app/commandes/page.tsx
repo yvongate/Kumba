@@ -180,72 +180,74 @@ export default function CommandesPage() {
     <div className="min-h-screen bg-gray-100">
       {/* Header */}
       <header className="bg-white shadow">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-green-600">Commandes</h1>
-            <p className="text-sm text-gray-500">Suivi des commandes Kumba</p>
-          </div>
-          <div className="flex items-center gap-4">
-            {commandesNonExportees > 0 && (
+        <div className="max-w-7xl mx-auto px-3 md:px-4 py-3 md:py-4">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-4">
+            <div>
+              <h1 className="text-xl md:text-2xl font-bold text-green-600">Commandes</h1>
+              <p className="text-xs md:text-sm text-gray-500">Suivi des commandes Kumba</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 md:gap-4">
+              {commandesNonExportees > 0 && (
+                <button
+                  onClick={exportCSV}
+                  disabled={exporting}
+                  className="px-2 md:px-4 py-1 md:py-2 bg-orange-500 text-white text-xs md:text-sm rounded hover:bg-orange-600 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                >
+                  {exporting ? 'Export...' : `CSV (${commandesNonExportees})`}
+                </button>
+              )}
+              <Link href="/relances" className="text-purple-600 hover:text-purple-800 text-sm">
+                Relances
+              </Link>
+              <Link href="/" className="text-green-600 hover:text-green-800 text-sm">
+                Conversations
+              </Link>
               <button
-                onClick={exportCSV}
-                disabled={exporting}
-                className="px-4 py-2 bg-orange-500 text-white rounded hover:bg-orange-600 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="px-2 md:px-3 py-1 bg-red-600 text-white text-xs md:text-sm rounded hover:bg-red-700 disabled:bg-gray-400"
               >
-                {exporting ? 'Export en cours...' : `Exporter CSV (${commandesNonExportees})`}
+                {loggingOut ? '...' : 'Déco'}
               </button>
-            )}
-            <Link href="/relances" className="text-purple-600 hover:text-purple-800">
-              Relances
-            </Link>
-            <Link href="/" className="text-green-600 hover:text-green-800">
-              Conversations
-            </Link>
-            <button
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700 disabled:bg-gray-400"
-            >
-              {loggingOut ? 'Déconnexion...' : 'Déconnexion'}
-            </button>
+            </div>
           </div>
         </div>
       </header>
 
       {/* Stats */}
-      <div className="max-w-7xl mx-auto px-4 py-6">
-        <div className="grid grid-cols-4 gap-4 mb-6">
-          <div className="bg-white p-4 rounded-lg shadow">
-            <div className="text-2xl font-bold text-blue-600">{totalCommandes}</div>
-            <div className="text-sm text-gray-500">InitiateCheckout</div>
+      <div className="max-w-7xl mx-auto px-3 md:px-4 py-4 md:py-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 mb-4 md:mb-6">
+          <div className="bg-white p-3 md:p-4 rounded-lg shadow">
+            <div className="text-xl md:text-2xl font-bold text-blue-600">{totalCommandes}</div>
+            <div className="text-xs md:text-sm text-gray-500">En attente</div>
           </div>
-          <div className="bg-white p-4 rounded-lg shadow">
-            <div className="text-2xl font-bold text-green-600">{totalPurchases}</div>
-            <div className="text-sm text-gray-500">Purchase (livrees)</div>
+          <div className="bg-white p-3 md:p-4 rounded-lg shadow">
+            <div className="text-xl md:text-2xl font-bold text-green-600">{totalPurchases}</div>
+            <div className="text-xs md:text-sm text-gray-500">Livrees</div>
           </div>
-          <div className="bg-white p-4 rounded-lg shadow">
-            <div className="text-2xl font-bold text-purple-600">{formatPrice(totalRevenu, 'FCFA')}</div>
-            <div className="text-sm text-gray-500">Revenu total</div>
+          <div className="bg-white p-3 md:p-4 rounded-lg shadow">
+            <div className="text-lg md:text-2xl font-bold text-purple-600">{formatPrice(totalRevenu, 'FCFA')}</div>
+            <div className="text-xs md:text-sm text-gray-500">Revenu</div>
           </div>
-          <div className="bg-white p-4 rounded-lg shadow">
-            <div className="text-2xl font-bold text-orange-600">{commandesNonExportees}</div>
-            <div className="text-sm text-gray-500">A exporter (CSV)</div>
+          <div className="bg-white p-3 md:p-4 rounded-lg shadow">
+            <div className="text-xl md:text-2xl font-bold text-orange-600">{commandesNonExportees}</div>
+            <div className="text-xs md:text-sm text-gray-500">A exporter</div>
           </div>
         </div>
 
         {/* Liste des commandes */}
-        <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="bg-white rounded-lg shadow overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Client</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Ville</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Quantite</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Montant</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Statut</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+                <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase">Client</th>
+                <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase hidden sm:table-cell">Ville</th>
+                <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase hidden md:table-cell">Qte</th>
+                <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase">Montant</th>
+                <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase hidden lg:table-cell">Statut</th>
+                <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
@@ -264,75 +266,74 @@ export default function CommandesPage() {
               ) : (
                 commandes.map((cmd) => (
                   <tr key={cmd.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap text-xs md:text-sm text-gray-500">
                       {formatDate(cmd.createdAt)}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap">
                       <span
-                        className={`px-2 py-1 text-xs rounded-full ${
+                        className={`px-1 md:px-2 py-0.5 md:py-1 text-xs rounded-full ${
                           cmd.eventName === 'Purchase'
                             ? 'bg-green-100 text-green-800'
                             : 'bg-blue-100 text-blue-800'
                         }`}
                       >
-                        {cmd.eventName === 'Purchase' ? 'Livre' : 'En attente'}
+                        {cmd.eventName === 'Purchase' ? 'Livre' : 'Attente'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      <div className="font-medium">{cmd.customerName}</div>
-                      <div className="text-xs text-gray-400">{cmd.customerPhone}</div>
+                    <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap text-xs md:text-sm text-gray-900">
+                      <div className="font-medium truncate max-w-[80px] md:max-w-none">{cmd.customerName}</div>
+                      <div className="text-xs text-gray-400 truncate max-w-[80px] md:max-w-none">{cmd.customerPhone}</div>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-500">
-                      <div>{cmd.city}</div>
-                      <div className="text-xs text-gray-400">{cmd.deliveryAddress}</div>
+                    <td className="px-2 md:px-6 py-2 md:py-4 text-xs md:text-sm text-gray-500 hidden sm:table-cell">
+                      <div className="truncate max-w-[100px] md:max-w-none">{cmd.city}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {cmd.orderQuantity} sachet(s)
+                    <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap text-xs md:text-sm text-gray-500 hidden md:table-cell">
+                      {cmd.orderQuantity}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                    <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap text-xs md:text-sm font-medium text-gray-900">
                       {formatPrice(cmd.orderValue, cmd.currency)}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap hidden lg:table-cell">
                       <div className="flex gap-1">
                         {cmd.exportedAt && (
-                          <span className="px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded">
+                          <span className="px-1 md:px-2 py-0.5 md:py-1 text-xs bg-gray-100 text-gray-600 rounded">
                             CSV
                           </span>
                         )}
                         {cmd.sentToCapiAt && (
-                          <span className="px-2 py-1 text-xs bg-green-100 text-green-600 rounded">
+                          <span className="px-1 md:px-2 py-0.5 md:py-1 text-xs bg-green-100 text-green-600 rounded">
                             CAPI
                           </span>
                         )}
                         {!cmd.exportedAt && !cmd.sentToCapiAt && (
-                          <span className="px-2 py-1 text-xs bg-orange-100 text-orange-600 rounded">
-                            A exporter
+                          <span className="px-1 md:px-2 py-0.5 md:py-1 text-xs bg-orange-100 text-orange-600 rounded">
+                            A exp.
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex gap-2">
+                    <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap">
+                      <div className="flex flex-col md:flex-row gap-1 md:gap-2">
                         {cmd.eventName === 'InitiateCheckout' && cmd.deliveryStatus !== 'delivered' && (
                           <button
                             onClick={() => confirmPurchase(cmd.id)}
                             disabled={confirming[cmd.id]}
-                            className="px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                            className="px-2 md:px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                           >
-                            {confirming[cmd.id] ? 'En cours...' : 'Marquer livre'}
+                            {confirming[cmd.id] ? '...' : 'Livré'}
                           </button>
                         )}
                         {cmd.eventName === 'InitiateCheckout' && cmd.deliveryStatus === 'delivered' && (
-                          <span className="px-3 py-1 text-xs bg-gray-200 text-gray-600 rounded">
-                            Deja livre
+                          <span className="px-2 md:px-3 py-1 text-xs bg-gray-200 text-gray-600 rounded">
+                            OK
                           </span>
                         )}
                         <button
                           onClick={() => deleteCommande(cmd.id)}
                           disabled={deleting[cmd.id]}
-                          className="px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                          className="px-2 md:px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                         >
-                          {deleting[cmd.id] ? 'Suppression...' : 'Supprimer'}
+                          {deleting[cmd.id] ? '...' : 'Suppr'}
                         </button>
                       </div>
                     </td>

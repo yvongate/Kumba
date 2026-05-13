@@ -200,77 +200,79 @@ export default function MonthClientsPage() {
     <div className="min-h-screen bg-gray-100">
       {/* Header */}
       <header className="bg-white shadow">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-          <div>
-            <Link href="/relances" className="text-purple-600 hover:text-purple-800 text-sm">
-              &larr; Retour aux mois
-            </Link>
-            <h1 className="text-2xl font-bold text-purple-600 mt-1">
-              {monthName} {yearStr}
-            </h1>
-          </div>
-          <div className="flex items-center gap-4">
-            {clientsToRelance > 0 && (
+        <div className="max-w-7xl mx-auto px-3 md:px-4 py-3 md:py-4">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+            <div>
+              <Link href="/relances" className="text-purple-600 hover:text-purple-800 text-xs md:text-sm">
+                &larr; Retour
+              </Link>
+              <h1 className="text-xl md:text-2xl font-bold text-purple-600 mt-1">
+                {monthName} {yearStr}
+              </h1>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 md:gap-4">
+              {clientsToRelance > 0 && (
+                <button
+                  onClick={handleBulkRelance}
+                  disabled={bulkRelancing}
+                  className="px-2 md:px-4 py-1 md:py-2 bg-purple-600 text-white text-xs md:text-sm rounded hover:bg-purple-700 disabled:bg-gray-400"
+                >
+                  {bulkRelancing ? 'Envoi...' : `Tout (${clientsToRelance})`}
+                </button>
+              )}
               <button
-                onClick={handleBulkRelance}
-                disabled={bulkRelancing}
-                className="px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700 disabled:bg-gray-400"
+                onClick={downloadCSV}
+                className="px-2 md:px-4 py-1 md:py-2 bg-gray-600 text-white text-xs md:text-sm rounded hover:bg-gray-700"
               >
-                {bulkRelancing ? 'Envoi en cours...' : `Relancer tout (${clientsToRelance})`}
+                CSV
               </button>
-            )}
-            <button
-              onClick={downloadCSV}
-              className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
-            >
-              Telecharger CSV
-            </button>
-            <button
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700 disabled:bg-gray-400"
-            >
-              {loggingOut ? 'Deconnexion...' : 'Deconnexion'}
-            </button>
+              <button
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="px-2 md:px-3 py-1 bg-red-600 text-white text-xs md:text-sm rounded hover:bg-red-700 disabled:bg-gray-400"
+              >
+                {loggingOut ? '...' : 'Déco'}
+              </button>
+            </div>
           </div>
         </div>
       </header>
 
       {/* Stats */}
       {data && (
-        <div className="max-w-7xl mx-auto px-4 py-6">
-          <div className="grid grid-cols-4 gap-4 mb-6">
-            <div className="bg-white p-4 rounded-lg shadow">
-              <div className="text-2xl font-bold text-green-600">{data.stats.totalClients}</div>
-              <div className="text-sm text-gray-500">Clients livres</div>
+        <div className="max-w-7xl mx-auto px-3 md:px-4 py-4 md:py-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 mb-4 md:mb-6">
+            <div className="bg-white p-3 md:p-4 rounded-lg shadow">
+              <div className="text-xl md:text-2xl font-bold text-green-600">{data.stats.totalClients}</div>
+              <div className="text-xs md:text-sm text-gray-500">Clients</div>
             </div>
-            <div className="bg-white p-4 rounded-lg shadow">
-              <div className="text-2xl font-bold text-blue-600">{data.stats.relancedClients}</div>
-              <div className="text-sm text-gray-500">Deja relances</div>
+            <div className="bg-white p-3 md:p-4 rounded-lg shadow">
+              <div className="text-xl md:text-2xl font-bold text-blue-600">{data.stats.relancedClients}</div>
+              <div className="text-xs md:text-sm text-gray-500">Relancés</div>
             </div>
-            <div className="bg-white p-4 rounded-lg shadow">
-              <div className="text-2xl font-bold text-orange-600">{clientsToRelance}</div>
-              <div className="text-sm text-gray-500">A relancer</div>
+            <div className="bg-white p-3 md:p-4 rounded-lg shadow">
+              <div className="text-xl md:text-2xl font-bold text-orange-600">{clientsToRelance}</div>
+              <div className="text-xs md:text-sm text-gray-500">À faire</div>
             </div>
-            <div className="bg-white p-4 rounded-lg shadow">
-              <div className="text-2xl font-bold text-purple-600">{formatPrice(data.stats.totalValue)}</div>
-              <div className="text-sm text-gray-500">Valeur totale</div>
+            <div className="bg-white p-3 md:p-4 rounded-lg shadow">
+              <div className="text-lg md:text-2xl font-bold text-purple-600">{formatPrice(data.stats.totalValue)}</div>
+              <div className="text-xs md:text-sm text-gray-500">Valeur</div>
             </div>
           </div>
 
           {/* Liste des clients */}
-          <div className="bg-white rounded-lg shadow overflow-hidden">
+          <div className="bg-white rounded-lg shadow overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Nom</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Adresse</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Telephone</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Quantite</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Montant</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date achat</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Statut</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                  <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase">Nom</th>
+                  <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase hidden lg:table-cell">Adresse</th>
+                  <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase hidden md:table-cell">Tel</th>
+                  <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase hidden sm:table-cell">Qte</th>
+                  <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase">Montant</th>
+                  <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase hidden md:table-cell">Date</th>
+                  <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase">Statut</th>
+                  <th className="px-2 md:px-6 py-2 md:py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -289,50 +291,50 @@ export default function MonthClientsPage() {
                 ) : (
                   data.clients.map((client) => (
                     <tr key={client.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                        {client.name}
+                      <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap text-xs md:text-sm font-medium text-gray-900">
+                        <div className="truncate max-w-[80px] md:max-w-none">{client.name}</div>
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-500">
-                        {client.address}
+                      <td className="px-2 md:px-6 py-2 md:py-4 text-xs md:text-sm text-gray-500 hidden lg:table-cell">
+                        <div className="truncate max-w-[150px]">{client.address}</div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap text-xs md:text-sm text-gray-500 hidden md:table-cell">
                         {client.deliveryPhone}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {client.orderQuantity} sachet(s)
+                      <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap text-xs md:text-sm text-gray-500 hidden sm:table-cell">
+                        {client.orderQuantity}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                      <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap text-xs md:text-sm font-medium text-gray-900">
                         {formatPrice(client.orderValue)}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap text-xs md:text-sm text-gray-500 hidden md:table-cell">
                         {formatDate(client.purchaseDate)}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap">
                         {client.isRelanced ? (
-                          <span className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded-full">
-                            Relance ({formatDate(client.followUpSentAt!)})
+                          <span className="px-1 md:px-2 py-0.5 md:py-1 text-xs bg-green-100 text-green-800 rounded-full">
+                            OK
                           </span>
                         ) : (
-                          <span className="px-2 py-1 text-xs bg-orange-100 text-orange-800 rounded-full">
-                            A relancer
+                          <span className="px-1 md:px-2 py-0.5 md:py-1 text-xs bg-orange-100 text-orange-800 rounded-full">
+                            À faire
                           </span>
                         )}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex gap-2">
+                      <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap">
+                        <div className="flex flex-col md:flex-row gap-1 md:gap-2">
                           <Link
                             href={`/?phone=${encodeURIComponent(client.phone)}`}
-                            className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
+                            className="px-2 md:px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 text-center"
                           >
-                            Conversation
+                            Conv
                           </Link>
                           {!client.isRelanced && (
                             <button
                               onClick={() => handleRelance(client)}
                               disabled={relancing[client.id]}
-                              className="px-3 py-1 text-xs bg-purple-600 text-white rounded hover:bg-purple-700 disabled:bg-gray-400"
+                              className="px-2 md:px-3 py-1 text-xs bg-purple-600 text-white rounded hover:bg-purple-700 disabled:bg-gray-400"
                             >
-                              {relancing[client.id] ? 'Envoi...' : 'Relancer'}
+                              {relancing[client.id] ? '...' : 'Relancer'}
                             </button>
                           )}
                         </div>
