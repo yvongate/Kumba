@@ -13,9 +13,25 @@ const anthropic = new Anthropic({
   timeout: 60000, // 60 secondes timeout
 });
 
-// Charger le prompt système
+// Charger la config produits
+const productsConfigPath = join(__dirname, 'config', 'products.json');
+const productsConfig = JSON.parse(readFileSync(productsConfigPath, 'utf-8'));
+
+// Charger le prompt système et injecter les prix
 const systemPromptPath = join(__dirname, 'prompts', 'system-prompt.md');
-const SYSTEM_PROMPT = readFileSync(systemPromptPath, 'utf-8');
+let SYSTEM_PROMPT = readFileSync(systemPromptPath, 'utf-8');
+
+// Injecter les valeurs de prix dans le prompt
+const mainProduct = productsConfig.products[0];
+SYSTEM_PROMPT = SYSTEM_PROMPT
+  .replace(/\{\{PRODUCT_NAME\}\}/g, mainProduct.name)
+  .replace(/\{\{PRICE\}\}/g, mainProduct.price.toLocaleString('fr-FR'))
+  .replace(/\{\{PRICE_PER_DAY\}\}/g, mainProduct.pricePerDay.toLocaleString('fr-FR'))
+  .replace(/\{\{DURATION\}\}/g, mainProduct.duration)
+  .replace(/\{\{DELIVERY_ZONE\}\}/g, productsConfig.delivery.zone)
+  .replace(/\{\{DELIVERY_COST\}\}/g, productsConfig.delivery.costText)
+  .replace(/\{\{PAYMENT_METHOD\}\}/g, productsConfig.delivery.payment)
+  .replace(/\{\{CURRENCY\}\}/g, productsConfig.currency);
 
 /**
  * Envoyer un message à Claude et obtenir une réponse

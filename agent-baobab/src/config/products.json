@@ -1,0 +1,18 @@
+{
+  "products": [
+    {
+      "id": "sachet_500g",
+      "name": "Sachet 500g",
+      "price": 12000,
+      "pricePerDay": 400,
+      "duration": "environ 1 mois"
+    }
+  ],
+  "delivery": {
+    "zone": "Abidjan et alentours",
+    "cost": 0,
+    "costText": "GRATUITE",
+    "payment": "À la livraison (cash)"
+  },
+  "currency": "FCFA"
+}
