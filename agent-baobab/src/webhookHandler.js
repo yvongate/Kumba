@@ -6,7 +6,7 @@ import { forwardOrderToYvon } from './orderForwarder.js';
 import { registerPendingOrder } from './purchaseTracker.js';
 import { saveInitiateCheckout } from './database/conversionsRepository.js';
 // import { markAsSentToCapi } from './database/conversationsRepository.js'; // DESACTIVE - Export CSV uniquement
-import { saveMessage, getConversationHistory as getConversationFromDB } from './database/conversationsRepository.js';
+import { saveMessage, getConversationHistory as getConversationFromDB, isAiEnabled } from './database/conversationsRepository.js';
 import { LRUCache } from 'lru-cache';
 
 // Cache memoire LRU pour les conversations (limite: 500 conversations, TTL: 24h)
@@ -107,6 +107,13 @@ export async function handleIncomingMessage(body) {
       await saveMessage(from, 'user', messageText);
     } catch (dbError) {
       console.error('⚠️ Erreur sauvegarde message client (non-bloquant):', dbError.message);
+    }
+
+    // Verifier si l'IA est activee pour cette conversation
+    const aiEnabled = await isAiEnabled(from);
+    if (!aiEnabled) {
+      console.log(`⏸️ IA désactivée pour ${maskPhone(from)} - message sauvegardé, pas de réponse auto`);
+      return; // Ne pas répondre, laisser l'humain gérer
     }
 
     // Envoyer a Claude pour obtenir la reponse de Kumba

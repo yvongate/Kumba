@@ -60,3 +60,22 @@ export async function clearConversationHistory(customerPhone) {
     },
   });
 }
+
+/**
+ * Verifier si l'IA est activee pour une conversation
+ * @param {string} customerPhone - Numero du client
+ * @returns {Promise<boolean>} - true si IA activee (defaut), false sinon
+ */
+export async function isAiEnabled(customerPhone) {
+  try {
+    const settings = await prisma.conversationSettings.findUnique({
+      where: { customerPhone },
+    });
+    // Si pas de settings, IA activee par defaut
+    return settings?.aiEnabled ?? true;
+  } catch (error) {
+    console.error('⚠️ Erreur verification AI status:', error.message);
+    // En cas d'erreur, activer l'IA par defaut
+    return true;
+  }
+}

@@ -41,6 +41,8 @@ function DashboardContent() {
   const [manualMessage, setManualMessage] = useState('')
   const [sending, setSending] = useState(false)
   const [showSidebar, setShowSidebar] = useState(true)
+  const [aiEnabled, setAiEnabled] = useState(true)
+  const [togglingAi, setTogglingAi] = useState(false)
 
   // Charger la liste des conversations
   useEffect(() => {
@@ -50,10 +52,11 @@ function DashboardContent() {
     return () => clearInterval(interval)
   }, [])
 
-  // Charger les messages quand on selectionne une conversation
+  // Charger les messages et le statut IA quand on selectionne une conversation
   useEffect(() => {
     if (selectedPhone) {
       fetchMessages(selectedPhone)
+      fetchAiStatus(selectedPhone)
       // Polling pour les nouveaux messages
       const interval = setInterval(() => fetchMessages(selectedPhone), 3000)
       return () => clearInterval(interval)
@@ -79,6 +82,40 @@ function DashboardContent() {
       setMessages(data)
     } catch (error) {
       console.error('Erreur chargement messages:', error)
+    }
+  }
+
+  async function fetchAiStatus(phone: string) {
+    try {
+      const res = await fetch(`/api/conversations/${encodeURIComponent(phone)}/ai-toggle`, { cache: 'no-store' })
+      const data = await res.json()
+      setAiEnabled(data.aiEnabled)
+    } catch (error) {
+      console.error('Erreur chargement statut IA:', error)
+      setAiEnabled(true) // Défaut: activé
+    }
+  }
+
+  async function toggleAi() {
+    if (!selectedPhone || togglingAi) return
+
+    setTogglingAi(true)
+    try {
+      const res = await fetch(`/api/conversations/${encodeURIComponent(selectedPhone)}/ai-toggle`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aiEnabled: !aiEnabled }),
+        cache: 'no-store',
+      })
+
+      if (res.ok) {
+        const data = await res.json()
+        setAiEnabled(data.aiEnabled)
+      }
+    } catch (error) {
+      console.error('Erreur toggle IA:', error)
+    } finally {
+      setTogglingAi(false)
     }
   }
 
@@ -237,23 +274,40 @@ function DashboardContent() {
         {selectedPhone ? (
           <>
             {/* Header conversation */}
-            <div className="p-3 md:p-4 bg-white border-b flex items-center">
-              {/* Bouton retour sur mobile */}
+            <div className="p-3 md:p-4 bg-white border-b flex items-center justify-between">
+              <div className="flex items-center">
+                {/* Bouton retour sur mobile */}
+                <button
+                  onClick={handleBackToList}
+                  className="md:hidden mr-2 p-1 text-gray-600 hover:text-gray-900"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                  </svg>
+                </button>
+                <div className="w-8 h-8 md:w-10 md:h-10 bg-green-500 rounded-full flex items-center justify-center text-white font-bold mr-2 md:mr-3 text-sm md:text-base">
+                  {selectedPhone.slice(-2)}
+                </div>
+                <div>
+                  <div className="font-medium text-sm md:text-base">{formatPhone(selectedPhone)}</div>
+                  <div className="text-xs md:text-sm text-gray-500">WhatsApp</div>
+                </div>
+              </div>
+
+              {/* Toggle IA */}
               <button
-                onClick={handleBackToList}
-                className="md:hidden mr-2 p-1 text-gray-600 hover:text-gray-900"
+                onClick={toggleAi}
+                disabled={togglingAi}
+                className={`flex items-center gap-1 md:gap-2 px-2 md:px-3 py-1 md:py-1.5 rounded-full text-xs md:text-sm font-medium transition-colors ${
+                  aiEnabled
+                    ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                    : 'bg-orange-100 text-orange-700 hover:bg-orange-200'
+                } disabled:opacity-50`}
               >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
+                <span className="text-base">{aiEnabled ? '🤖' : '👤'}</span>
+                <span className="hidden sm:inline">{aiEnabled ? 'IA ON' : 'IA OFF'}</span>
+                <span className="sm:hidden">{aiEnabled ? 'ON' : 'OFF'}</span>
               </button>
-              <div className="w-8 h-8 md:w-10 md:h-10 bg-green-500 rounded-full flex items-center justify-center text-white font-bold mr-2 md:mr-3 text-sm md:text-base">
-                {selectedPhone.slice(-2)}
-              </div>
-              <div>
-                <div className="font-medium text-sm md:text-base">{formatPhone(selectedPhone)}</div>
-                <div className="text-xs md:text-sm text-gray-500">WhatsApp</div>
-              </div>
             </div>
 
             {/* Messages */}

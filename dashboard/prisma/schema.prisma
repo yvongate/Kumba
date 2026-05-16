@@ -76,3 +76,15 @@ model Conversation {
   @@index([adSource])
   @@index([pricingTier])
 }
+
+// Paramètres par conversation (IA ON/OFF)
+model ConversationSettings {
+  id            Int      @id @default(autoincrement())
+  customerPhone String   @unique
+  aiEnabled     Boolean  @default(true)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([customerPhone])
+}
