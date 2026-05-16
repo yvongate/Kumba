@@ -27,7 +27,27 @@ function escapeCsvValue(value: string | number | null | undefined): string {
 function formatPhoneForMeta(phone: string | null): string {
   if (!phone) return ''
   // Enlever le + au debut, espaces, tirets, parentheses
-  return phone.replace(/^\+/, '').replace(/[\s\-\(\)]/g, '')
+  let cleaned = phone.replace(/^\+/, '').replace(/[\s\-\(\)]/g, '')
+
+  // Si le numero ne commence pas par 225 (code CI), l'ajouter
+  // Les numeros locaux commencent par 01, 05, 07 etc.
+  if (!cleaned.startsWith('225') && cleaned.length <= 10) {
+    cleaned = '225' + cleaned
+  }
+
+  return cleaned
+}
+
+/**
+ * Extraire le prenom du nom complet
+ * "Marie Koné" -> "marie"
+ * "Jean-Pierre Brou" -> "jean-pierre"
+ */
+function extractFirstName(fullName: string | null): string {
+  if (!fullName) return ''
+  // Prendre le premier mot, mettre en minuscule
+  const firstName = fullName.trim().split(/\s+/)[0]
+  return firstName.toLowerCase()
 }
 
 /**
@@ -58,12 +78,13 @@ export async function GET() {
 
     // Generer le CSV selon le format Meta Offline Conversions (upload manuel)
     // Pour l'upload manuel, Meta hash les donnees automatiquement
-    // Le telephone seul suffit pour un bon matching (~60-70%)
+    // phone + fn (first name) ameliorent le matching (~70-80%)
     const headers = [
       'event_name',
       'event_time',
       'order_id',
       'phone',
+      'fn',
       'ct',
       'country',
       'value',
@@ -76,8 +97,9 @@ export async function GET() {
         escapeCsvValue(formatEventTime(conv.eventTime)),
         escapeCsvValue(conv.eventId), // Utilise comme order_id pour eviter doublons
         escapeCsvValue(formatPhoneForMeta(conv.customerPhoneRaw)),
+        escapeCsvValue(extractFirstName(conv.customerName)),
         escapeCsvValue(conv.city?.toLowerCase()),
-        escapeCsvValue(conv.country),
+        escapeCsvValue(conv.country?.toUpperCase()), // Meta veut country en majuscule (CI)
         escapeCsvValue(conv.orderValue),
         escapeCsvValue(conv.currency),
       ].join(',')
