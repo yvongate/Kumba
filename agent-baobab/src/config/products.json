@@ -3,7 +3,7 @@
     {
       "id": "pack_2_sachets",
       "name": "2 Sachets 500g",
-      "price": 13000,
+      "price": 12000,
       "originalPrice": 20000,
       "pricePerDay": 215,
       "duration": "environ 2 mois",
@@ -13,7 +13,7 @@
   "promotion": {
     "active": true,
     "endsIn": "15h",
-    "message": "PROMO: Le prix passe de 20 000 à 13 000 FCFA pour 2 sachets ! Offre valable encore 15h"
+    "message": "PROMO: Le prix passe de 20 000 à 12 000 FCFA pour 2 sachets ! Offre valable encore 15h"
   },
   "delivery": {
     "zone": "Abidjan et alentours",
