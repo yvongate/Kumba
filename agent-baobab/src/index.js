@@ -2,10 +2,18 @@ import express from 'express';
 import cors from 'cors';
 import crypto from 'crypto';
 import rateLimit from 'express-rate-limit';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
 import { config } from './config.js';
 import { verifyWebhook, handleIncomingMessage } from './webhookHandler.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
 const app = express();
+
+// Servir les fichiers statiques (images marketing)
+app.use('/images', express.static(join(__dirname, '..', 'public', 'images')));
 
 // Trust proxy - pour ngrok et autres proxies (X-Forwarded-For)
 app.set('trust proxy', true);

@@ -83,6 +83,50 @@ export async function sendWhatsAppTemplate(to, templateName, languageCode = 'fr'
 }
 
 /**
+ * Envoyer une image WhatsApp via URL
+ * @param {string} to - Numéro du destinataire
+ * @param {string} imageUrl - URL publique de l'image
+ * @param {string} caption - Légende optionnelle
+ * @returns {Promise<object>}
+ */
+export async function sendWhatsAppImage(to, imageUrl, caption = '') {
+  try {
+    const payload = {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: to,
+      type: 'image',
+      image: {
+        link: imageUrl,
+      },
+    };
+
+    // Ajouter la légende si fournie
+    if (caption) {
+      payload.image.caption = caption;
+    }
+
+    const response = await axios.post(
+      WHATSAPP_API_URL,
+      payload,
+      {
+        headers: {
+          'Authorization': `Bearer ${config.whatsapp.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: API_TIMEOUT,
+      }
+    );
+
+    console.log(`🖼️ Image WhatsApp envoyée`);
+    return response.data;
+  } catch (error) {
+    console.error('❌ Erreur envoi image WhatsApp:', error.response?.data || error.message);
+    throw error;
+  }
+}
+
+/**
  * Marquer un message WhatsApp comme lu
  * @param {string} messageId - ID du message WhatsApp
  * @returns {Promise<object>}

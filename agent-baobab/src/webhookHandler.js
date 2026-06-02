@@ -1,5 +1,5 @@
 import { sendMessageToClaude } from './claudeClient.js';
-import { sendWhatsAppMessage, markAsRead } from './whatsappClient.js';
+import { sendWhatsAppMessage, sendWhatsAppImage, markAsRead } from './whatsappClient.js';
 import { detectOrder, shouldCheckForOrder } from './orderDetector.js';
 import { forwardOrderToYvon } from './orderForwarder.js';
 // import { trackInitiateCheckout } from './metaCapiClient.js'; // DESACTIVE - Export CSV uniquement
@@ -18,6 +18,74 @@ const conversationsCache = new LRUCache({
 
 // Cache pour mémoriser les clients qui ont déjà passé commande (éviter détections multiples)
 const ordersDetectedCache = new Set();
+
+// Mapping des tags d'images vers les fichiers
+const IMAGE_MAP = {
+  '1A': '1A.png', // Problèmes → Solution
+  '2A': '2A.png', // Comment ça marche (timeline)
+  '3A': '3A.png', // Digestion légère / CTA final
+};
+
+/**
+ * Construire l'URL publique d'une image
+ * @param {string} imageName - Nom du fichier image
+ * @returns {string}
+ */
+function getImageUrl(imageName) {
+  const baseUrl = process.env.RENDER_EXTERNAL_HOSTNAME
+    ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}`
+    : `http://localhost:${process.env.PORT || 3000}`;
+  return `${baseUrl}/images/${imageName}`;
+}
+
+/**
+ * Envoyer une réponse avec potentiellement des images
+ * Détecte les tags [IMAGE:1A], [IMAGE:2A], [IMAGE:3A] et envoie les images correspondantes
+ * @param {string} to - Numéro du destinataire
+ * @param {string} response - Réponse de Claude (peut contenir des tags d'images)
+ */
+async function sendResponseWithImages(to, response) {
+  // Regex pour détecter les tags d'images
+  const imageTagRegex = /\[IMAGE:(\w+)\]/g;
+
+  // Trouver tous les tags d'images
+  const matches = [...response.matchAll(imageTagRegex)];
+
+  if (matches.length === 0) {
+    // Pas d'image, envoyer le texte normalement
+    await sendWhatsAppMessage(to, response);
+    return;
+  }
+
+  // Séparer le texte et les images
+  let remainingText = response;
+
+  for (const match of matches) {
+    const fullTag = match[0]; // [IMAGE:1A]
+    const imageKey = match[1]; // 1A
+
+    // Retirer le tag du texte
+    remainingText = remainingText.replace(fullTag, '').trim();
+
+    // Vérifier si l'image existe dans notre mapping
+    if (IMAGE_MAP[imageKey]) {
+      const imageUrl = getImageUrl(IMAGE_MAP[imageKey]);
+      try {
+        await sendWhatsAppImage(to, imageUrl);
+        console.log(`🖼️ Image ${imageKey} envoyée`);
+      } catch (imgError) {
+        console.error(`⚠️ Erreur envoi image ${imageKey}:`, imgError.message);
+      }
+    }
+  }
+
+  // Envoyer le texte restant (sans les tags)
+  if (remainingText.length > 0) {
+    // Nettoyer les espaces/retours à la ligne en trop
+    remainingText = remainingText.replace(/\n{3,}/g, '\n\n').trim();
+    await sendWhatsAppMessage(to, remainingText);
+  }
+}
 
 /**
  * Masquer un numero de telephone pour les logs (RGPD)
@@ -136,8 +204,8 @@ export async function handleIncomingMessage(body) {
     // Mettre a jour le cache
     conversationsCache.set(from, conversationHistory);
 
-    // Envoyer la réponse sur WhatsApp
-    await sendWhatsAppMessage(from, claudeResponse.response);
+    // Envoyer la réponse sur WhatsApp (avec images si détectées)
+    await sendResponseWithImages(from, claudeResponse.response);
 
     console.log(`✅ Réponse envoyée à ${maskPhone(from)}`);
     console.log(`📊 Tokens utilisés: ${claudeResponse.usage.inputTokens} in / ${claudeResponse.usage.outputTokens} out`);
