@@ -24,12 +24,12 @@ let SYSTEM_PROMPT = readFileSync(systemPromptPath, 'utf-8');
 // Injecter les valeurs de prix dans le prompt
 const mainProduct = productsConfig.products[0];
 const promo = productsConfig.promotion || {};
+const accomp = productsConfig.accompaniment || {};
 SYSTEM_PROMPT = SYSTEM_PROMPT
   .replace(/\{\{PRODUCT_NAME\}\}/g, mainProduct.name)
   .replace(/\{\{PRICE\}\}/g, mainProduct.price.toLocaleString('fr-FR'))
   .replace(/\{\{ORIGINAL_PRICE\}\}/g, (mainProduct.originalPrice || mainProduct.price).toLocaleString('fr-FR'))
-  .replace(/\{\{PRICE_PER_DAY\}\}/g, mainProduct.pricePerDay.toLocaleString('fr-FR'))
-  .replace(/\{\{DURATION\}\}/g, mainProduct.duration)
+  .replace(/\{\{RECURRING_PRICE\}\}/g, (mainProduct.recurringPrice || mainProduct.price).toLocaleString('fr-FR'))
   .replace(/\{\{QUANTITY\}\}/g, mainProduct.quantity || 1)
   .replace(/\{\{DELIVERY_ZONE\}\}/g, productsConfig.delivery.zone)
   .replace(/\{\{DELIVERY_COST\}\}/g, productsConfig.delivery.costText)
@@ -37,7 +37,9 @@ SYSTEM_PROMPT = SYSTEM_PROMPT
   .replace(/\{\{CURRENCY\}\}/g, productsConfig.currency)
   .replace(/\{\{PROMO_ACTIVE\}\}/g, promo.active ? 'oui' : 'non')
   .replace(/\{\{PROMO_ENDS_IN\}\}/g, promo.endsIn || '')
-  .replace(/\{\{PROMO_MESSAGE\}\}/g, promo.message || '');
+  .replace(/\{\{PROMO_MESSAGE\}\}/g, promo.message || '')
+  .replace(/\{\{ADVISOR_SUPPORT\}\}/g, accomp.advisor || '')
+  .replace(/\{\{PDF_GUIDES\}\}/g, accomp.guides || '');
 
 /**
  * Envoyer un message à Claude et obtenir une réponse
