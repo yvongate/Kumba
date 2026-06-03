@@ -6,14 +6,16 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { config } from './config.js';
 import { verifyWebhook, handleIncomingMessage } from './webhookHandler.js';
+import { startPdfScheduler, runPdfScheduleManually, getPdfStats } from './pdfScheduler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
 
-// Servir les fichiers statiques (images marketing)
+// Servir les fichiers statiques (images marketing et PDFs)
 app.use('/images', express.static(join(__dirname, '..', 'public', 'images')));
+app.use('/pdfs', express.static(join(__dirname, '..', 'public', 'pdfs')));
 
 // Trust proxy - pour ngrok et autres proxies (X-Forwarded-For)
 app.set('trust proxy', true);
@@ -176,6 +178,118 @@ app.post('/api/follow-up/bulk', async (req, res) => {
   }
 });
 
+// GET /api/pdfs/stats - Obtenir les stats des PDFs disponibles
+app.get('/api/pdfs/stats', (req, res) => {
+  const stats = getPdfStats();
+  res.json(stats);
+});
+
+// GET /api/pdfs - Lister tous les PDFs avec détails
+app.get('/api/pdfs', (req, res) => {
+  try {
+    const pdfDir = join(__dirname, '..', 'public', 'pdfs');
+    const fs = require('fs');
+
+    if (!fs.existsSync(pdfDir)) {
+      return res.json({ pdfs: [] });
+    }
+
+    const files = fs.readdirSync(pdfDir)
+      .filter(f => f.endsWith('.pdf'))
+      .map(filename => {
+        const match = filename.match(/^(\d+)[_-]?(.*)\.pdf$/i);
+        const stats = fs.statSync(join(pdfDir, filename));
+        const baseUrl = process.env.RENDER_EXTERNAL_HOSTNAME
+          ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}`
+          : `http://localhost:${process.env.PORT || 3000}`;
+
+        return {
+          filename,
+          number: match ? parseInt(match[1], 10) : 0,
+          title: match ? match[2]?.replace(/[_-]/g, ' ').trim() || `Guide ${match[1]}` : filename,
+          size: stats.size,
+          uploadedAt: stats.mtime,
+          url: `${baseUrl}/pdfs/${filename}`,
+        };
+      })
+      .sort((a, b) => a.number - b.number);
+
+    res.json({ pdfs: files });
+  } catch (error) {
+    console.error('❌ Erreur liste PDFs:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// POST /api/pdfs/upload - Uploader un nouveau PDF
+app.post('/api/pdfs/upload', express.raw({ type: 'application/pdf', limit: '10mb' }), (req, res) => {
+  try {
+    const fs = require('fs');
+    const pdfDir = join(__dirname, '..', 'public', 'pdfs');
+
+    // Récupérer le nom du fichier depuis le header
+    const filename = req.headers['x-filename'];
+    if (!filename || !filename.endsWith('.pdf')) {
+      return res.status(400).json({ error: 'Nom de fichier PDF requis (header x-filename)' });
+    }
+
+    // Valider le format du nom (XX_titre.pdf)
+    if (!/^\d+[_-]?.+\.pdf$/i.test(filename)) {
+      return res.status(400).json({
+        error: 'Format invalide. Utilisez: 01_titre.pdf, 02_titre.pdf, etc.'
+      });
+    }
+
+    // Créer le dossier si nécessaire
+    if (!fs.existsSync(pdfDir)) {
+      fs.mkdirSync(pdfDir, { recursive: true });
+    }
+
+    // Sauvegarder le fichier
+    const filepath = join(pdfDir, filename);
+    fs.writeFileSync(filepath, req.body);
+
+    console.log(`📄 PDF uploadé: ${filename}`);
+    res.json({ success: true, filename });
+  } catch (error) {
+    console.error('❌ Erreur upload PDF:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// DELETE /api/pdfs/:filename - Supprimer un PDF
+app.delete('/api/pdfs/:filename', (req, res) => {
+  try {
+    const fs = require('fs');
+    const { filename } = req.params;
+    const pdfDir = join(__dirname, '..', 'public', 'pdfs');
+    const filepath = join(pdfDir, filename);
+
+    if (!fs.existsSync(filepath)) {
+      return res.status(404).json({ error: 'PDF non trouvé' });
+    }
+
+    fs.unlinkSync(filepath);
+    console.log(`🗑️ PDF supprimé: ${filename}`);
+    res.json({ success: true });
+  } catch (error) {
+    console.error('❌ Erreur suppression PDF:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// POST /api/pdfs/send-now - Déclencher manuellement l'envoi des PDFs
+app.post('/api/pdfs/send-now', async (req, res) => {
+  try {
+    console.log('🔧 Déclenchement manuel envoi PDFs...');
+    await runPdfScheduleManually();
+    res.json({ success: true, message: 'Envoi PDFs terminé' });
+  } catch (error) {
+    console.error('❌ Erreur envoi manuel PDFs:', error);
+    res.status(500).json({ error: 'Erreur serveur', details: error.message });
+  }
+});
+
 // Démarrer le serveur
 const PORT = config.app.port;
 
@@ -193,5 +307,12 @@ app.listen(PORT, () => {
   console.log(`🤖 Modèle: ${config.claude.model}`);
   console.log(`📍 Zone: ${config.product.deliveryZone}`);
   console.log('');
+
+  // Démarrer le scheduler PDF (envoi à 8h chaque jour)
+  startPdfScheduler();
+  const pdfStats = getPdfStats();
+  console.log(`📚 PDFs disponibles: ${pdfStats.total}`);
+  console.log('');
+
   console.log('⏳ En attente de messages WhatsApp...');
 });

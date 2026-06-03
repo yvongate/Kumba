@@ -127,6 +127,52 @@ export async function sendWhatsAppImage(to, imageUrl, caption = '') {
 }
 
 /**
+ * Envoyer un document (PDF) WhatsApp via URL
+ * @param {string} to - Numéro du destinataire
+ * @param {string} documentUrl - URL publique du document
+ * @param {string} filename - Nom du fichier affiché
+ * @param {string} caption - Légende optionnelle
+ * @returns {Promise<object>}
+ */
+export async function sendWhatsAppDocument(to, documentUrl, filename, caption = '') {
+  try {
+    const payload = {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: to,
+      type: 'document',
+      document: {
+        link: documentUrl,
+        filename: filename,
+      },
+    };
+
+    // Ajouter la légende si fournie
+    if (caption) {
+      payload.document.caption = caption;
+    }
+
+    const response = await axios.post(
+      WHATSAPP_API_URL,
+      payload,
+      {
+        headers: {
+          'Authorization': `Bearer ${config.whatsapp.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: API_TIMEOUT,
+      }
+    );
+
+    console.log(`📄 Document WhatsApp envoyé: ${filename}`);
+    return response.data;
+  } catch (error) {
+    console.error('❌ Erreur envoi document WhatsApp:', error.response?.data || error.message);
+    throw error;
+  }
+}
+
+/**
  * Marquer un message WhatsApp comme lu
  * @param {string} messageId - ID du message WhatsApp
  * @returns {Promise<object>}

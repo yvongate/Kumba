@@ -88,3 +88,26 @@ model ConversationSettings {
 
   @@index([customerPhone])
 }
+
+// Suivi des PDFs envoyés aux clients
+model PdfTracking {
+  id            Int      @id @default(autoincrement())
+  customerPhone String
+  customerName  String?
+
+  lastPdfNumber Int      @default(0)  // Dernier numéro de PDF envoyé (0 = aucun)
+  lastSentAt    DateTime?             // Date du dernier envoi
+
+  // Date de la première commande (Purchase) - point de départ
+  firstPurchaseAt DateTime
+
+  // Statut: active (reçoit les PDFs), completed (tous reçus), paused (mis en pause manuellement)
+  status        String   @default("active")
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([customerPhone])
+  @@index([status])
+  @@index([lastSentAt])
+}
