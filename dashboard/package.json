@@ -4,7 +4,7 @@
   "description": "Dashboard pour voir les conversations WhatsApp de Kumba",
   "scripts": {
     "dev": "next dev -p 3001",
-    "build": "prisma generate && prisma db push && next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "postinstall": "prisma generate"
   },
