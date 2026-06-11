@@ -180,4 +180,84 @@ export async function generateMultiplePdfs(ideaKeys, onProgress = null) {
   return { results, completed, failed };
 }
 
-export default { generatePdfContent, generateMultiplePdfs };
+/**
+ * Générer de nouvelles idées de PDFs avec Claude
+ * @returns {Promise<Array>} Liste de nouvelles idées
+ */
+export async function generateNewIdeas() {
+  const prompt = `Tu es un expert en création de contenu pour Mon Bao, une marque de produits naturels à base de baobab en Côte d'Ivoire.
+
+Génère 10 idées de guides PDF originales pour accompagner les clients qui ont acheté Mon Bao.
+
+CONTEXTE:
+- Mon Bao est une association d'ingrédients naturels à base de poudre de baobab
+- Les clients reçoivent 1 PDF par semaine pendant leur cure
+- Les PDFs doivent être 100% centrés sur Mon Bao et le baobab
+- Objectif: fidéliser, éduquer, motiver les clients
+
+CONTRAINTES:
+- Chaque idée doit être directement liée au produit Mon Bao
+- Pas de conseils génériques (sommeil, stress, etc.) sans lien avec le baobab
+- Contenu pratique et actionnable
+
+Réponds UNIQUEMENT avec un JSON valide, sans texte avant ou après:
+[
+  {
+    "key": "identifiant-unique",
+    "weekNumber": 1,
+    "title": "Titre du PDF",
+    "description": "Description courte (1 ligne)"
+  },
+  ...
+]`;
+
+  try {
+    console.log('🤖 Génération de nouvelles idées de PDFs...');
+
+    const response = await client.messages.create({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 2000,
+      messages: [
+        {
+          role: 'user',
+          content: prompt
+        }
+      ]
+    });
+
+    const text = response.content[0].text.trim();
+
+    // Extraire le JSON
+    const jsonMatch = text.match(/\[[\s\S]*\]/);
+    if (!jsonMatch) {
+      throw new Error('Réponse invalide de Claude');
+    }
+
+    const ideas = JSON.parse(jsonMatch[0]);
+
+    // Ajouter les champs manquants
+    const formattedIdeas = ideas.map((idea, index) => ({
+      ...idea,
+      weekNumber: idea.weekNumber || index + 1,
+      generated: false,
+      generatedStatus: null
+    }));
+
+    console.log(`✅ ${formattedIdeas.length} nouvelles idées générées`);
+
+    return formattedIdeas;
+
+  } catch (error) {
+    console.error('❌ Erreur génération idées:', error.message);
+
+    // Fallback: retourner les idées par défaut
+    const { default: PDF_IDEAS } = await import('../config/pdfIdeas.js');
+    return PDF_IDEAS.map(idea => ({
+      ...idea,
+      generated: false,
+      generatedStatus: null
+    }));
+  }
+}
+
+export default { generatePdfContent, generateMultiplePdfs, generateNewIdeas };

@@ -306,6 +306,18 @@ app.get('/api/pdfs/ideas', async (req, res) => {
   }
 });
 
+// POST /api/pdfs/ideas/regenerate - Régénérer de nouvelles idées avec Claude
+app.post('/api/pdfs/ideas/regenerate', async (req, res) => {
+  try {
+    const { generateNewIdeas } = await import('./services/pdfGenerator.js');
+    const ideas = await generateNewIdeas();
+    res.json({ ideas });
+  } catch (error) {
+    console.error('❌ Erreur régénération idées:', error);
+    res.status(500).json({ error: 'Erreur serveur', details: error.message });
+  }
+});
+
 // POST /api/pdfs/generate - Générer des PDFs (séquentiellement)
 app.post('/api/pdfs/generate', async (req, res) => {
   try {

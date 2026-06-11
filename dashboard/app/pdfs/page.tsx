@@ -8,7 +8,6 @@ interface PdfIdea {
   weekNumber: number
   title: string
   description: string
-  chapters: string[]
   generated: boolean
   generatedStatus: 'draft' | 'validated' | 'rejected' | null
 }
@@ -46,6 +45,10 @@ export default function PdfsPage() {
   const [calendar, setCalendar] = useState<CalendarPdf[]>([])
   const [loading, setLoading] = useState(true)
 
+  // Afficher/masquer la liste d'idées
+  const [showIdeas, setShowIdeas] = useState(false)
+  const [loadingIdeas, setLoadingIdeas] = useState(false)
+
   // Sélection et génération
   const [selectedKeys, setSelectedKeys] = useState<string[]>([])
   const [generating, setGenerating] = useState(false)
@@ -63,33 +66,66 @@ export default function PdfsPage() {
   // Actions
   const [actionLoading, setActionLoading] = useState<{ [key: number]: string }>({})
 
-  // Charger les données
+  // Charger drafts et calendar au démarrage
   useEffect(() => {
-    fetchAll()
+    fetchDraftsAndCalendar()
   }, [])
 
-  async function fetchAll() {
+  async function fetchDraftsAndCalendar() {
     setLoading(true)
     try {
-      const [ideasRes, draftsRes, calendarRes] = await Promise.all([
-        fetch('/api/pdfs/ideas'),
+      const [draftsRes, calendarRes] = await Promise.all([
         fetch('/api/pdfs/generated'),
         fetch('/api/pdfs/calendar')
       ])
 
-      const [ideasData, draftsData, calendarData] = await Promise.all([
-        ideasRes.json(),
+      const [draftsData, calendarData] = await Promise.all([
         draftsRes.json(),
         calendarRes.json()
       ])
 
-      setIdeas(ideasData.ideas || [])
       setDrafts(draftsData.drafts || [])
       setCalendar(calendarData.calendar || [])
     } catch (error) {
       console.error('Erreur chargement:', error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  // Charger les idées quand on clique sur le bouton
+  async function handleShowIdeas() {
+    if (showIdeas) {
+      setShowIdeas(false)
+      return
+    }
+
+    setLoadingIdeas(true)
+    try {
+      const res = await fetch('/api/pdfs/ideas')
+      const data = await res.json()
+      setIdeas(data.ideas || [])
+      setShowIdeas(true)
+    } catch (error) {
+      console.error('Erreur chargement idées:', error)
+      alert('Erreur lors du chargement des idées')
+    } finally {
+      setLoadingIdeas(false)
+    }
+  }
+
+  // Régénérer de nouvelles idées
+  async function handleRegenerateIdeas() {
+    setLoadingIdeas(true)
+    try {
+      const res = await fetch('/api/pdfs/ideas/regenerate', { method: 'POST' })
+      const data = await res.json()
+      setIdeas(data.ideas || [])
+    } catch (error) {
+      console.error('Erreur régénération:', error)
+      alert('Erreur lors de la régénération des idées')
+    } finally {
+      setLoadingIdeas(false)
     }
   }
 
@@ -111,7 +147,6 @@ export default function PdfsPage() {
     setGenerationProgress({ current: 0, total: selectedKeys.length, currentTitle: '' })
 
     try {
-      // On génère un par un pour montrer la progression
       const results: GenerationResult[] = []
 
       for (let i = 0; i < selectedKeys.length; i++) {
@@ -139,7 +174,8 @@ export default function PdfsPage() {
 
       setGenerationResults(results)
       setSelectedKeys([])
-      await fetchAll()
+      setShowIdeas(false)
+      await fetchDraftsAndCalendar()
     } catch (error) {
       console.error('Erreur génération:', error)
       alert('Erreur lors de la génération')
@@ -162,7 +198,7 @@ export default function PdfsPage() {
 
       if (!res.ok) throw new Error('Erreur validation')
 
-      await fetchAll()
+      await fetchDraftsAndCalendar()
       setPreviewId(null)
     } catch (error) {
       console.error('Erreur validation:', error)
@@ -185,10 +221,8 @@ export default function PdfsPage() {
 
       if (!res.ok) throw new Error('Erreur rejet')
 
-      // Supprimer aussi
       await fetch(`/api/pdfs/generated/${id}`, { method: 'DELETE' })
-
-      await fetchAll()
+      await fetchDraftsAndCalendar()
       setPreviewId(null)
     } catch (error) {
       console.error('Erreur rejet:', error)
@@ -198,7 +232,6 @@ export default function PdfsPage() {
     }
   }
 
-  // Formater la date
   function formatDate(dateStr: string): string {
     return new Date(dateStr).toLocaleDateString('fr-FR', {
       day: '2-digit',
@@ -247,15 +280,102 @@ export default function PdfsPage() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-        {/* Section 1: Générer des PDFs */}
-        <div className="bg-white rounded-lg shadow-sm p-4">
-          <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-            <span className="text-2xl">🤖</span>
-            Générer des PDFs
-          </h2>
 
-          {generating ? (
-            <div className="p-6 text-center">
+        {/* Section 1: Bouton Générer */}
+        <div className="bg-white rounded-lg shadow-sm p-6">
+
+          {/* Bouton principal */}
+          {!generating && generationResults.length === 0 && (
+            <div className="text-center">
+              <button
+                onClick={handleShowIdeas}
+                disabled={loadingIdeas}
+                className="px-8 py-4 bg-green-600 text-white rounded-xl hover:bg-green-700 disabled:opacity-50 text-lg font-semibold shadow-lg hover:shadow-xl transition-all"
+              >
+                {loadingIdeas ? (
+                  'Chargement...'
+                ) : showIdeas ? (
+                  '✕ Fermer'
+                ) : (
+                  '🤖 Générer des PDFs'
+                )}
+              </button>
+            </div>
+          )}
+
+          {/* Liste des idées (apparaît quand on clique) */}
+          {showIdeas && !generating && (
+            <div className="mt-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-semibold text-gray-800">Choisissez les PDFs à générer :</h3>
+                <button
+                  onClick={handleRegenerateIdeas}
+                  disabled={loadingIdeas}
+                  className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm"
+                >
+                  {loadingIdeas ? '...' : '🔄 Régénérer les idées'}
+                </button>
+              </div>
+
+              {availableIdeas.length === 0 ? (
+                <p className="text-gray-500 text-center py-4">
+                  Tous les PDFs ont été générés ! 🎉
+                </p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-96 overflow-y-auto">
+                    {availableIdeas.map(idea => (
+                      <label
+                        key={idea.key}
+                        className={`p-3 border rounded-lg cursor-pointer transition-all ${
+                          selectedKeys.includes(idea.key)
+                            ? 'border-green-500 bg-green-50'
+                            : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedKeys.includes(idea.key)}
+                            onChange={() => toggleSelection(idea.key)}
+                            className="mt-1 h-4 w-4 text-green-600 rounded"
+                          />
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex items-center justify-center w-6 h-6 bg-green-100 text-green-800 font-bold rounded-full text-xs">
+                                {idea.weekNumber}
+                              </span>
+                              <span className="font-medium text-gray-900 text-sm">
+                                {idea.title}
+                              </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mt-1">{idea.description}</p>
+                          </div>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between border-t pt-4 mt-4">
+                    <p className="text-sm text-gray-500">
+                      {selectedKeys.length} PDF(s) sélectionné(s)
+                    </p>
+                    <button
+                      onClick={handleGenerate}
+                      disabled={selectedKeys.length === 0}
+                      className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                    >
+                      Générer {selectedKeys.length > 0 && `(${selectedKeys.length})`}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Progression de génération */}
+          {generating && (
+            <div className="text-center py-8">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto mb-4"></div>
               <p className="text-lg font-medium text-gray-700">
                 Génération en cours... {generationProgress?.current}/{generationProgress?.total}
@@ -267,7 +387,10 @@ export default function PdfsPage() {
                 Cela peut prendre quelques minutes par PDF
               </p>
             </div>
-          ) : generationResults.length > 0 ? (
+          )}
+
+          {/* Résultats de génération */}
+          {generationResults.length > 0 && (
             <div className="space-y-3">
               <p className="font-medium text-gray-700">Résultats de la génération :</p>
               {generationResults.map((result, i) => (
@@ -293,58 +416,6 @@ export default function PdfsPage() {
                 Fermer
               </button>
             </div>
-          ) : availableIdeas.length === 0 ? (
-            <p className="text-gray-500 text-center py-4">
-              Tous les PDFs ont été générés ! 🎉
-            </p>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 max-h-96 overflow-y-auto">
-                {availableIdeas.map(idea => (
-                  <label
-                    key={idea.key}
-                    className={`p-3 border rounded-lg cursor-pointer transition-all ${
-                      selectedKeys.includes(idea.key)
-                        ? 'border-green-500 bg-green-50'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <input
-                        type="checkbox"
-                        checked={selectedKeys.includes(idea.key)}
-                        onChange={() => toggleSelection(idea.key)}
-                        className="mt-1 h-4 w-4 text-green-600 rounded"
-                      />
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center justify-center w-6 h-6 bg-green-100 text-green-800 font-bold rounded-full text-xs">
-                            {idea.weekNumber}
-                          </span>
-                          <span className="font-medium text-gray-900 text-sm">
-                            {idea.title}
-                          </span>
-                        </div>
-                        <p className="text-xs text-gray-500 mt-1">{idea.description}</p>
-                      </div>
-                    </div>
-                  </label>
-                ))}
-              </div>
-
-              <div className="flex items-center justify-between border-t pt-4">
-                <p className="text-sm text-gray-500">
-                  {selectedKeys.length} PDF(s) sélectionné(s)
-                </p>
-                <button
-                  onClick={handleGenerate}
-                  disabled={selectedKeys.length === 0}
-                  className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                >
-                  Générer {selectedKeys.length > 0 && `(${selectedKeys.length})`}
-                </button>
-              </div>
-            </>
           )}
         </div>
 
@@ -457,7 +528,6 @@ export default function PdfsPage() {
             </div>
           )}
 
-          {/* Info envoi automatique */}
           <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-sm text-blue-800">
               <strong>Envoi automatique :</strong> Les PDFs validés sont envoyés à 8h
@@ -472,7 +542,6 @@ export default function PdfsPage() {
       {previewId && (
         <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-lg w-full max-w-5xl h-[90vh] flex flex-col">
-            {/* Header modal */}
             <div className="p-4 border-b flex items-center justify-between">
               <h3 className="font-semibold text-gray-800">{previewTitle}</h3>
               <button
@@ -483,7 +552,6 @@ export default function PdfsPage() {
               </button>
             </div>
 
-            {/* Iframe preview */}
             <div className="flex-1 overflow-hidden">
               <iframe
                 src={`/api/pdfs/generated/${previewId}/preview`}
@@ -492,7 +560,6 @@ export default function PdfsPage() {
               />
             </div>
 
-            {/* Actions modal */}
             <div className="p-4 border-t flex justify-end gap-3">
               <button
                 onClick={() => setPreviewId(null)}
