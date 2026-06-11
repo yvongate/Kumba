@@ -49,6 +49,9 @@ model Conversion {
   // Relance client
   followUpSentAt   DateTime?           // Date de la derniere relance (null = pas encore relance)
 
+  // Wellness check hebdomadaire (suivi bien-etre)
+  lastWellnessCheckAt DateTime?        // Date du dernier message de suivi bien-etre
+
   // Statut de livraison (pour tracking Purchase)
   deliveryStatus   String?   @default("pending") // "pending", "delivered", "cancelled"
   deliveredAt      DateTime?           // Date de livraison confirmee

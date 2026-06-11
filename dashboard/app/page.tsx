@@ -233,6 +233,12 @@ function DashboardContent() {
               >
                 Livrés
               </a>
+              <a
+                href="/wellness"
+                className="px-2 md:px-3 py-1 bg-teal-600 text-white text-xs md:text-sm rounded hover:bg-teal-700"
+              >
+                Wellness
+              </a>
               <button
                 onClick={handleLogout}
                 disabled={loggingOut}

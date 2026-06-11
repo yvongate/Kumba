@@ -7,6 +7,7 @@ import { dirname, join } from 'path';
 import { config } from './config.js';
 import { verifyWebhook, handleIncomingMessage } from './webhookHandler.js';
 import { startPdfScheduler, runPdfScheduleManually, getPdfStats } from './pdfScheduler.js';
+import { startWellnessScheduler, runWellnessChecksManually, getWellnessStats } from './wellnessScheduler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -489,6 +490,78 @@ app.get('/api/pdfs/calendar', async (req, res) => {
   }
 });
 
+// ==========================================
+// WELLNESS CHECKS (SUIVI BIEN-ÊTRE)
+// ==========================================
+
+// GET /api/wellness/stats - Obtenir les stats des wellness checks
+app.get('/api/wellness/stats', async (req, res) => {
+  try {
+    const stats = await getWellnessStats();
+    res.json(stats);
+  } catch (error) {
+    console.error('❌ Erreur stats wellness:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// POST /api/wellness/send-now - Déclencher manuellement les wellness checks
+app.post('/api/wellness/send-now', async (req, res) => {
+  try {
+    console.log('💚 Déclenchement manuel wellness checks...');
+    const result = await runWellnessChecksManually();
+    res.json({ success: true, ...result });
+  } catch (error) {
+    console.error('❌ Erreur envoi manuel wellness:', error);
+    res.status(500).json({ error: 'Erreur serveur', details: error.message });
+  }
+});
+
+// POST /api/wellness/send - Envoyer un wellness check à un client spécifique
+app.post('/api/wellness/send', async (req, res) => {
+  try {
+    const { phone } = req.body;
+
+    if (!phone) {
+      return res.status(400).json({ error: 'Phone requis' });
+    }
+
+    const { sendWellnessCheck, calculateCureWeek } = await import('./wellnessCheckHandler.js');
+    const prisma = (await import('./database/prismaClient.js')).default;
+
+    // Récupérer les données du client
+    const client = await prisma.conversion.findFirst({
+      where: {
+        OR: [
+          { customerPhone: phone },
+          { customerPhoneRaw: phone }
+        ],
+        deliveryStatus: 'delivered'
+      },
+      select: {
+        customerName: true,
+        deliveredAt: true,
+        orderQuantity: true
+      }
+    });
+
+    if (!client) {
+      return res.status(404).json({ error: 'Client livré non trouvé' });
+    }
+
+    const result = await sendWellnessCheck(phone, {
+      customerName: client.customerName,
+      deliveredAt: client.deliveredAt,
+      orderQuantity: client.orderQuantity
+    });
+
+    res.json({ success: true, ...result });
+  } catch (error) {
+    console.error('❌ Erreur wellness check individuel:', error);
+    res.status(500).json({ error: 'Erreur serveur', details: error.message });
+  }
+});
+
 // Démarrer le serveur
 const PORT = config.app.port;
 
@@ -511,6 +584,9 @@ app.listen(PORT, () => {
   startPdfScheduler();
   const pdfStats = getPdfStats();
   console.log(`📚 PDFs disponibles: ${pdfStats.total}`);
+
+  // Démarrer le scheduler Wellness (envoi à 10h chaque jour)
+  startWellnessScheduler();
   console.log('');
 
   console.log('⏳ En attente de messages WhatsApp...');

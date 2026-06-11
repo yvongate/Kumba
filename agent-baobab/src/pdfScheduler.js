@@ -3,6 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { sendWhatsAppMessage, sendWhatsAppDocument } from './whatsappClient.js';
+import { sendMessageWithCustomPrompt } from './claudeClient.js';
+import { getConversationHistory, saveMessage } from './database/conversationsRepository.js';
 import {
   getClientsReadyForPdf,
   updatePdfSent,
@@ -16,16 +18,23 @@ const __dirname = path.dirname(__filename);
 // Chemin vers le dossier des PDFs
 const PDF_DIR = path.join(__dirname, '..', 'public', 'pdfs');
 
-// Messages personnalisés pour chaque PDF (tu peux les modifier)
-const PDF_MESSAGES = {
-  1: "Voici votre premier guide ! Il contient les bases pour bien démarrer avec le baobab.",
-  2: "Cette semaine, découvrez comment maximiser les bienfaits du baobab.",
-  3: "Voici des recettes délicieuses à base de baobab !",
-  // Ajoute autant de messages que tu veux
-  // Si pas de message spécifique, un message par défaut sera utilisé
-};
+// Prompt pour générer le message d'accompagnement du PDF
+const PDF_MESSAGE_PROMPT = `Tu es Kumba, conseillère bien-être de Mon Bao. Tu envoies un message pour accompagner l'envoi d'un guide PDF hebdomadaire.
 
-const DEFAULT_MESSAGE = "Voici votre guide de la semaine. Bonne lecture !";
+STYLE:
+- Chaleureux et amical
+- Court (3-4 phrases max)
+- Utilise le prénom si disponible
+- 1-2 emojis max
+- Annonce le PDF qui va suivre
+
+STRUCTURE:
+1. Salutation avec prénom
+2. Mention du numéro de semaine et du thème du guide
+3. Ce qu'il va apprendre/découvrir
+4. Encouragement
+
+Génère UNIQUEMENT le message, rien d'autre.`;
 
 /**
  * Obtenir l'URL publique d'un PDF
@@ -88,20 +97,63 @@ function getNextPdf(lastPdfNumber) {
 }
 
 /**
- * Envoyer un PDF à un client
+ * Générer un message personnalisé pour accompagner le PDF
+ * @param {object} client - Objet client
+ * @param {object} pdf - Objet PDF
+ * @returns {Promise<string>} - Message personnalisé
+ */
+async function generatePdfMessage(client, pdf) {
+  try {
+    const firstName = client.customerName?.split(' ')[0] || 'cher(e) client(e)';
+
+    // Récupérer l'historique pour contexte
+    const history = await getConversationHistory(client.customerPhone);
+    const recentHistory = history?.slice(-6) || [];
+
+    // Formater l'historique
+    let historyContext = '';
+    if (recentHistory.length > 0) {
+      const historyText = recentHistory
+        .map(m => `${m.role === 'user' ? 'CLIENT' : 'KUMBA'}: ${m.content.slice(0, 100)}`)
+        .join('\n');
+      historyContext = `\n\nHISTORIQUE RECENT:\n${historyText}\n\nTiens compte de cet historique pour personnaliser ton message.`;
+    }
+
+    const instruction = `Génère un message pour accompagner l'envoi du PDF semaine ${pdf.number}.
+
+DONNÉES:
+- Prénom: ${firstName}
+- Numéro du guide: ${pdf.number}
+- Titre du guide: ${pdf.title}
+${historyContext}
+
+Le message doit annoncer que le PDF va suivre juste après. Court et chaleureux (3-4 phrases max).`;
+
+    const result = await sendMessageWithCustomPrompt(instruction, PDF_MESSAGE_PROMPT, []);
+    return result.response.trim();
+  } catch (error) {
+    console.error('Erreur génération message PDF:', error);
+    // Message par défaut en cas d'erreur
+    const firstName = client.customerName?.split(' ')[0] || '';
+    return `Coucou${firstName ? ' ' + firstName : ''} ! 👋 Voici ton guide de la semaine ${pdf.number}. Il va t'aider à profiter au maximum de Mon Bao. Bonne lecture ! 📖`;
+  }
+}
+
+/**
+ * Envoyer un PDF à un client avec message personnalisé
  * @param {object} client - Objet client du tracking
  * @param {object} pdf - Objet PDF à envoyer
  */
 async function sendPdfToClient(client, pdf) {
   try {
-    const firstName = client.customerName?.split(' ')[0] || 'cher(e) client(e)';
-    const personalMessage = PDF_MESSAGES[pdf.number] || DEFAULT_MESSAGE;
-
-    // Message personnalisé
-    const message = `Bonjour ${firstName} ! 👋\n\n${personalMessage}\n\nN'hésitez pas si vous avez des questions !\n\nKumba`;
+    // Générer le message personnalisé avec Claude
+    const message = await generatePdfMessage(client, pdf);
 
     // Envoyer le message texte d'abord
     await sendWhatsAppMessage(client.customerPhone, message);
+
+    // Sauvegarder le message dans l'historique
+    await saveMessage(client.customerPhone, 'assistant', message);
 
     // Petit délai pour que les messages arrivent dans l'ordre
     await new Promise(resolve => setTimeout(resolve, 1000));
@@ -118,7 +170,7 @@ async function sendPdfToClient(client, pdf) {
     // Mettre à jour le tracking
     await updatePdfSent(client.customerPhone, pdf.number);
 
-    console.log(`📄 PDF #${pdf.number} envoyé à ${client.customerPhone.slice(-4)}`);
+    console.log(`📄 PDF #${pdf.number} envoyé à ${client.customerPhone.slice(-4)} avec message personnalisé`);
     return true;
   } catch (error) {
     console.error(`❌ Erreur envoi PDF à ${client.customerPhone.slice(-4)}:`, error.message);
