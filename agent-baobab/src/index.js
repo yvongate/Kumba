@@ -290,6 +290,193 @@ app.post('/api/pdfs/send-now', async (req, res) => {
   }
 });
 
+// ==========================================
+// GÉNÉRATION DE PDFs AVEC IA
+// ==========================================
+
+// GET /api/pdfs/ideas - Obtenir toutes les idées de PDFs avec leur statut
+app.get('/api/pdfs/ideas', async (req, res) => {
+  try {
+    const { getAllIdeasWithStatus } = await import('./database/generatedPdfRepository.js');
+    const ideas = await getAllIdeasWithStatus();
+    res.json({ ideas });
+  } catch (error) {
+    console.error('❌ Erreur liste idées:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// POST /api/pdfs/generate - Générer des PDFs (séquentiellement)
+app.post('/api/pdfs/generate', async (req, res) => {
+  try {
+    const { keys } = req.body;
+
+    if (!keys || !Array.isArray(keys) || keys.length === 0) {
+      return res.status(400).json({ error: 'Liste de clés requise' });
+    }
+
+    // Importer les modules nécessaires
+    const { generatePdfContent } = await import('./services/pdfGenerator.js');
+    const { saveGeneratedPdf } = await import('./database/generatedPdfRepository.js');
+    const { getPdfIdeaByKey } = await import('./config/pdfIdeas.js');
+
+    const results = [];
+
+    for (const key of keys) {
+      const idea = getPdfIdeaByKey(key);
+      if (!idea) {
+        results.push({ key, success: false, error: 'Idée non trouvée' });
+        continue;
+      }
+
+      console.log(`🤖 Génération PDF: ${idea.title}...`);
+
+      const result = await generatePdfContent(key);
+
+      if (result.success) {
+        // Sauvegarder en base de données
+        const saved = await saveGeneratedPdf(
+          key,
+          idea.title,
+          idea.description,
+          result.html,
+          idea.weekNumber
+        );
+
+        results.push({
+          key,
+          id: saved.id,
+          title: idea.title,
+          success: true
+        });
+      } else {
+        results.push({
+          key,
+          title: idea.title,
+          success: false,
+          error: result.error
+        });
+      }
+    }
+
+    res.json({
+      success: true,
+      generated: results.filter(r => r.success).length,
+      failed: results.filter(r => !r.success).length,
+      results
+    });
+  } catch (error) {
+    console.error('❌ Erreur génération PDFs:', error);
+    res.status(500).json({ error: 'Erreur serveur', details: error.message });
+  }
+});
+
+// GET /api/pdfs/generated - Obtenir les PDFs générés (drafts)
+app.get('/api/pdfs/generated', async (req, res) => {
+  try {
+    const { getDraftPdfs, countPdfsByStatus } = await import('./database/generatedPdfRepository.js');
+    const [drafts, counts] = await Promise.all([
+      getDraftPdfs(),
+      countPdfsByStatus()
+    ]);
+    res.json({ drafts, counts });
+  } catch (error) {
+    console.error('❌ Erreur liste PDFs générés:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// GET /api/pdfs/generated/:id/preview - Prévisualiser un PDF (HTML)
+app.get('/api/pdfs/generated/:id/preview', async (req, res) => {
+  try {
+    const { getPdfById } = await import('./database/generatedPdfRepository.js');
+    const pdf = await getPdfById(req.params.id);
+
+    if (!pdf) {
+      return res.status(404).json({ error: 'PDF non trouvé' });
+    }
+
+    // Retourner le HTML directement pour affichage dans iframe
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(pdf.htmlContent);
+  } catch (error) {
+    console.error('❌ Erreur prévisualisation:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// GET /api/pdfs/generated/:id - Obtenir les détails d'un PDF
+app.get('/api/pdfs/generated/:id', async (req, res) => {
+  try {
+    const { getPdfById } = await import('./database/generatedPdfRepository.js');
+    const pdf = await getPdfById(req.params.id);
+
+    if (!pdf) {
+      return res.status(404).json({ error: 'PDF non trouvé' });
+    }
+
+    res.json({ pdf });
+  } catch (error) {
+    console.error('❌ Erreur détails PDF:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// POST /api/pdfs/generated/:id/validate - Valider un PDF
+app.post('/api/pdfs/generated/:id/validate', async (req, res) => {
+  try {
+    const { weekNumber } = req.body;
+    const { validatePdf } = await import('./database/generatedPdfRepository.js');
+
+    const pdf = await validatePdf(req.params.id, weekNumber);
+
+    res.json({ success: true, pdf });
+  } catch (error) {
+    console.error('❌ Erreur validation PDF:', error);
+    res.status(500).json({ error: 'Erreur serveur', details: error.message });
+  }
+});
+
+// POST /api/pdfs/generated/:id/reject - Rejeter un PDF
+app.post('/api/pdfs/generated/:id/reject', async (req, res) => {
+  try {
+    const { rejectPdf } = await import('./database/generatedPdfRepository.js');
+
+    const pdf = await rejectPdf(req.params.id);
+
+    res.json({ success: true, pdf });
+  } catch (error) {
+    console.error('❌ Erreur rejet PDF:', error);
+    res.status(500).json({ error: 'Erreur serveur', details: error.message });
+  }
+});
+
+// DELETE /api/pdfs/generated/:id - Supprimer un PDF généré
+app.delete('/api/pdfs/generated/:id', async (req, res) => {
+  try {
+    const { deletePdf } = await import('./database/generatedPdfRepository.js');
+
+    await deletePdf(req.params.id);
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('❌ Erreur suppression PDF:', error);
+    res.status(500).json({ error: 'Erreur serveur', details: error.message });
+  }
+});
+
+// GET /api/pdfs/calendar - Obtenir le calendrier des PDFs validés
+app.get('/api/pdfs/calendar', async (req, res) => {
+  try {
+    const { getValidatedPdfsCalendar } = await import('./database/generatedPdfRepository.js');
+    const calendar = await getValidatedPdfsCalendar();
+    res.json({ calendar });
+  } catch (error) {
+    console.error('❌ Erreur calendrier:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
 // Démarrer le serveur
 const PORT = config.app.port;
 

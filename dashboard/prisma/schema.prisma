@@ -111,3 +111,34 @@ model PdfTracking {
   @@index([status])
   @@index([lastSentAt])
 }
+
+// PDFs générés par l'IA (Claude)
+model GeneratedPdf {
+  id            Int      @id @default(autoincrement())
+
+  // Identifiant de l'idée (ex: "guide-demarrage", "7-premiers-jours")
+  ideaKey       String
+  title         String
+  description   String?
+
+  // Numéro dans le calendrier (1 = semaine 1, 2 = semaine 2, etc.)
+  weekNumber    Int?
+
+  // Contenu HTML généré par Claude
+  htmlContent   String
+
+  // Statut: draft (généré, en attente), validated (validé), rejected (rejeté)
+  status        String   @default("draft")
+
+  // Fichier PDF final (après validation)
+  pdfFilename   String?
+  pdfUrl        String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  validatedAt   DateTime?
+
+  @@unique([ideaKey])
+  @@index([status])
+  @@index([weekNumber])
+}

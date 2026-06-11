@@ -1,143 +1,216 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 
-interface PdfFile {
-  filename: string
-  number: number
+interface PdfIdea {
+  key: string
+  weekNumber: number
   title: string
-  size: number
-  uploadedAt: string
-  url: string
+  description: string
+  chapters: string[]
+  generated: boolean
+  generatedStatus: 'draft' | 'validated' | 'rejected' | null
+}
+
+interface GeneratedPdf {
+  id: number
+  ideaKey: string
+  title: string
+  description: string
+  weekNumber: number
+  status: string
+  createdAt: string
+}
+
+interface CalendarPdf {
+  id: number
+  ideaKey: string
+  title: string
+  weekNumber: number
+  validatedAt: string
+}
+
+interface GenerationResult {
+  key: string
+  id?: number
+  title: string
+  success: boolean
+  error?: string
 }
 
 export default function PdfsPage() {
-  const [pdfs, setPdfs] = useState<PdfFile[]>([])
+  // États
+  const [ideas, setIdeas] = useState<PdfIdea[]>([])
+  const [drafts, setDrafts] = useState<GeneratedPdf[]>([])
+  const [calendar, setCalendar] = useState<CalendarPdf[]>([])
   const [loading, setLoading] = useState(true)
-  const [uploading, setUploading] = useState(false)
-  const [deleting, setDeleting] = useState<{ [key: string]: boolean }>({})
-  const [sending, setSending] = useState(false)
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Sélection et génération
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([])
+  const [generating, setGenerating] = useState(false)
+  const [generationProgress, setGenerationProgress] = useState<{
+    current: number
+    total: number
+    currentTitle: string
+  } | null>(null)
+  const [generationResults, setGenerationResults] = useState<GenerationResult[]>([])
+
+  // Prévisualisation
+  const [previewId, setPreviewId] = useState<number | null>(null)
+  const [previewTitle, setPreviewTitle] = useState('')
+
+  // Actions
+  const [actionLoading, setActionLoading] = useState<{ [key: number]: string }>({})
+
+  // Charger les données
   useEffect(() => {
-    fetchPdfs()
+    fetchAll()
   }, [])
 
-  async function fetchPdfs() {
+  async function fetchAll() {
+    setLoading(true)
     try {
-      const res = await fetch('/api/pdfs', { cache: 'no-store' })
-      const data = await res.json()
-      setPdfs(data.pdfs || [])
-      setLoading(false)
+      const [ideasRes, draftsRes, calendarRes] = await Promise.all([
+        fetch('/api/pdfs/ideas'),
+        fetch('/api/pdfs/generated'),
+        fetch('/api/pdfs/calendar')
+      ])
+
+      const [ideasData, draftsData, calendarData] = await Promise.all([
+        ideasRes.json(),
+        draftsRes.json(),
+        calendarRes.json()
+      ])
+
+      setIdeas(ideasData.ideas || [])
+      setDrafts(draftsData.drafts || [])
+      setCalendar(calendarData.calendar || [])
     } catch (error) {
-      console.error('Erreur chargement PDFs:', error)
+      console.error('Erreur chargement:', error)
+    } finally {
       setLoading(false)
     }
   }
 
-  function formatSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  // Toggle sélection
+  function toggleSelection(key: string) {
+    setSelectedKeys(prev =>
+      prev.includes(key)
+        ? prev.filter(k => k !== key)
+        : [...prev, key]
+    )
   }
 
+  // Générer les PDFs sélectionnés
+  async function handleGenerate() {
+    if (selectedKeys.length === 0) return
+
+    setGenerating(true)
+    setGenerationResults([])
+    setGenerationProgress({ current: 0, total: selectedKeys.length, currentTitle: '' })
+
+    try {
+      // On génère un par un pour montrer la progression
+      const results: GenerationResult[] = []
+
+      for (let i = 0; i < selectedKeys.length; i++) {
+        const key = selectedKeys[i]
+        const idea = ideas.find(id => id.key === key)
+
+        setGenerationProgress({
+          current: i + 1,
+          total: selectedKeys.length,
+          currentTitle: idea?.title || key
+        })
+
+        const res = await fetch('/api/pdfs/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keys: [key] })
+        })
+
+        const data = await res.json()
+
+        if (data.results && data.results[0]) {
+          results.push(data.results[0])
+        }
+      }
+
+      setGenerationResults(results)
+      setSelectedKeys([])
+      await fetchAll()
+    } catch (error) {
+      console.error('Erreur génération:', error)
+      alert('Erreur lors de la génération')
+    } finally {
+      setGenerating(false)
+      setGenerationProgress(null)
+    }
+  }
+
+  // Valider un PDF
+  async function handleValidate(id: number) {
+    setActionLoading({ ...actionLoading, [id]: 'validating' })
+
+    try {
+      const res = await fetch(`/api/pdfs/generated/${id}/validate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      })
+
+      if (!res.ok) throw new Error('Erreur validation')
+
+      await fetchAll()
+      setPreviewId(null)
+    } catch (error) {
+      console.error('Erreur validation:', error)
+      alert('Erreur lors de la validation')
+    } finally {
+      setActionLoading({ ...actionLoading, [id]: '' })
+    }
+  }
+
+  // Rejeter un PDF
+  async function handleReject(id: number) {
+    if (!confirm('Rejeter ce PDF ? Il sera supprimé.')) return
+
+    setActionLoading({ ...actionLoading, [id]: 'rejecting' })
+
+    try {
+      const res = await fetch(`/api/pdfs/generated/${id}/reject`, {
+        method: 'POST'
+      })
+
+      if (!res.ok) throw new Error('Erreur rejet')
+
+      // Supprimer aussi
+      await fetch(`/api/pdfs/generated/${id}`, { method: 'DELETE' })
+
+      await fetchAll()
+      setPreviewId(null)
+    } catch (error) {
+      console.error('Erreur rejet:', error)
+      alert('Erreur lors du rejet')
+    } finally {
+      setActionLoading({ ...actionLoading, [id]: '' })
+    }
+  }
+
+  // Formater la date
   function formatDate(dateStr: string): string {
-    return new Date(dateStr).toLocaleString('fr-FR', {
+    return new Date(dateStr).toLocaleDateString('fr-FR', {
       day: '2-digit',
       month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
+      year: 'numeric'
     })
   }
 
-  async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    // Valider le format du nom
-    if (!/^\d+[_-]?.+\.pdf$/i.test(file.name)) {
-      alert('Format de nom invalide.\n\nUtilisez: 01_titre.pdf, 02_titre.pdf, etc.\n\nExemple: 01_bienvenue.pdf')
-      return
-    }
-
-    setUploading(true)
-
-    try {
-      const res = await fetch('/api/pdfs/upload', {
-        method: 'POST',
-        headers: {
-          'x-filename': file.name,
-        },
-        body: file,
-      })
-
-      if (!res.ok) {
-        const error = await res.json()
-        throw new Error(error.error || 'Erreur upload')
-      }
-
-      await fetchPdfs()
-      alert('PDF uploadé avec succès !')
-    } catch (error) {
-      console.error('Erreur upload:', error)
-      alert(`Erreur: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
-    } finally {
-      setUploading(false)
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ''
-      }
-    }
-  }
-
-  async function handleDelete(filename: string) {
-    if (!confirm(`Supprimer "${filename}" ?`)) return
-
-    setDeleting({ ...deleting, [filename]: true })
-
-    try {
-      const res = await fetch(`/api/pdfs/${encodeURIComponent(filename)}`, {
-        method: 'DELETE',
-      })
-
-      if (!res.ok) {
-        const error = await res.json()
-        throw new Error(error.error || 'Erreur suppression')
-      }
-
-      await fetchPdfs()
-    } catch (error) {
-      console.error('Erreur suppression:', error)
-      alert(`Erreur: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
-    } finally {
-      setDeleting({ ...deleting, [filename]: false })
-    }
-  }
-
-  async function handleSendNow() {
-    if (!confirm('Envoyer maintenant les PDFs aux clients éligibles ?')) return
-
-    setSending(true)
-
-    try {
-      const res = await fetch('/api/pdfs/send-now', {
-        method: 'POST',
-      })
-
-      if (!res.ok) {
-        const error = await res.json()
-        throw new Error(error.error || 'Erreur envoi')
-      }
-
-      alert('Envoi des PDFs terminé !')
-    } catch (error) {
-      console.error('Erreur envoi:', error)
-      alert(`Erreur: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
-    } finally {
-      setSending(false)
-    }
-  }
+  // Idées disponibles (non générées ou rejetées)
+  const availableIdeas = ideas.filter(
+    idea => !idea.generated || idea.generatedStatus === 'rejected'
+  )
 
   if (loading) {
     return (
@@ -154,7 +227,7 @@ export default function PdfsPage() {
         <div className="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-gray-800">Guides PDF</h1>
-            <p className="text-sm text-gray-500">Gérer les PDFs envoyés chaque semaine aux clients</p>
+            <p className="text-sm text-gray-500">Générer et gérer les PDFs avec l'IA</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
@@ -173,124 +246,276 @@ export default function PdfsPage() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-6">
-        {/* Stats & Actions */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <p className="text-3xl font-bold text-green-600">{pdfs.length}</p>
-              <p className="text-sm text-gray-500">PDF(s) disponible(s)</p>
+      <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        {/* Section 1: Générer des PDFs */}
+        <div className="bg-white rounded-lg shadow-sm p-4">
+          <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+            <span className="text-2xl">🤖</span>
+            Générer des PDFs
+          </h2>
+
+          {generating ? (
+            <div className="p-6 text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto mb-4"></div>
+              <p className="text-lg font-medium text-gray-700">
+                Génération en cours... {generationProgress?.current}/{generationProgress?.total}
+              </p>
+              <p className="text-sm text-gray-500 mt-2">
+                {generationProgress?.currentTitle}
+              </p>
+              <p className="text-xs text-gray-400 mt-4">
+                Cela peut prendre quelques minutes par PDF
+              </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <label className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 cursor-pointer text-sm">
-                {uploading ? 'Upload...' : '+ Ajouter un PDF'}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf"
-                  onChange={handleUpload}
-                  disabled={uploading}
-                  className="hidden"
-                />
-              </label>
+          ) : generationResults.length > 0 ? (
+            <div className="space-y-3">
+              <p className="font-medium text-gray-700">Résultats de la génération :</p>
+              {generationResults.map((result, i) => (
+                <div
+                  key={i}
+                  className={`p-3 rounded-lg flex items-center justify-between ${
+                    result.success ? 'bg-green-50' : 'bg-red-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span>{result.success ? '✅' : '❌'}</span>
+                    <span className="font-medium">{result.title}</span>
+                  </div>
+                  {!result.success && (
+                    <span className="text-sm text-red-600">{result.error}</span>
+                  )}
+                </div>
+              ))}
               <button
-                onClick={handleSendNow}
-                disabled={sending || pdfs.length === 0}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 text-sm"
+                onClick={() => setGenerationResults([])}
+                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm"
               >
-                {sending ? 'Envoi...' : 'Envoyer maintenant'}
+                Fermer
+              </button>
+            </div>
+          ) : availableIdeas.length === 0 ? (
+            <p className="text-gray-500 text-center py-4">
+              Tous les PDFs ont été générés ! 🎉
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 max-h-96 overflow-y-auto">
+                {availableIdeas.map(idea => (
+                  <label
+                    key={idea.key}
+                    className={`p-3 border rounded-lg cursor-pointer transition-all ${
+                      selectedKeys.includes(idea.key)
+                        ? 'border-green-500 bg-green-50'
+                        : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedKeys.includes(idea.key)}
+                        onChange={() => toggleSelection(idea.key)}
+                        className="mt-1 h-4 w-4 text-green-600 rounded"
+                      />
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center justify-center w-6 h-6 bg-green-100 text-green-800 font-bold rounded-full text-xs">
+                            {idea.weekNumber}
+                          </span>
+                          <span className="font-medium text-gray-900 text-sm">
+                            {idea.title}
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1">{idea.description}</p>
+                      </div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between border-t pt-4">
+                <p className="text-sm text-gray-500">
+                  {selectedKeys.length} PDF(s) sélectionné(s)
+                </p>
+                <button
+                  onClick={handleGenerate}
+                  disabled={selectedKeys.length === 0}
+                  className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                >
+                  Générer {selectedKeys.length > 0 && `(${selectedKeys.length})`}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Section 2: PDFs en attente de validation */}
+        {drafts.length > 0 && (
+          <div className="bg-white rounded-lg shadow-sm p-4">
+            <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+              <span className="text-2xl">📄</span>
+              En attente de validation ({drafts.length})
+            </h2>
+
+            <div className="space-y-3">
+              {drafts.map(pdf => (
+                <div
+                  key={pdf.id}
+                  className="p-4 border border-yellow-200 bg-yellow-50 rounded-lg"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center justify-center w-6 h-6 bg-yellow-200 text-yellow-800 font-bold rounded-full text-xs">
+                          {pdf.weekNumber}
+                        </span>
+                        <span className="font-medium text-gray-900">{pdf.title}</span>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Généré le {formatDate(pdf.createdAt)}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => {
+                          setPreviewId(pdf.id)
+                          setPreviewTitle(pdf.title)
+                        }}
+                        className="px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 text-sm font-medium"
+                      >
+                        👁️ Voir
+                      </button>
+                      <button
+                        onClick={() => handleValidate(pdf.id)}
+                        disabled={actionLoading[pdf.id] === 'validating'}
+                        className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 text-sm font-medium"
+                      >
+                        {actionLoading[pdf.id] === 'validating' ? '...' : '✅ Valider'}
+                      </button>
+                      <button
+                        onClick={() => handleReject(pdf.id)}
+                        disabled={actionLoading[pdf.id] === 'rejecting'}
+                        className="px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 disabled:opacity-50 text-sm font-medium"
+                      >
+                        {actionLoading[pdf.id] === 'rejecting' ? '...' : '❌ Rejeter'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Section 3: Calendrier des PDFs validés */}
+        <div className="bg-white rounded-lg shadow-sm p-4">
+          <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+            <span className="text-2xl">📅</span>
+            Calendrier des PDFs ({calendar.length}/20)
+          </h2>
+
+          {calendar.length === 0 ? (
+            <p className="text-gray-500 text-center py-6">
+              Aucun PDF validé. Générez et validez des PDFs pour les ajouter au calendrier.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                      Semaine
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                      Titre
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase hidden sm:table-cell">
+                      Validé le
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {calendar.map(pdf => (
+                    <tr key={pdf.id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3">
+                        <span className="inline-flex items-center justify-center w-8 h-8 bg-green-100 text-green-800 font-bold rounded-full">
+                          {pdf.weekNumber}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="font-medium text-gray-900">{pdf.title}</span>
+                      </td>
+                      <td className="px-4 py-3 hidden sm:table-cell">
+                        <span className="text-sm text-gray-500">
+                          {formatDate(pdf.validatedAt)}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Info envoi automatique */}
+          <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <p className="text-sm text-blue-800">
+              <strong>Envoi automatique :</strong> Les PDFs validés sont envoyés à 8h
+              (heure Abidjan). Chaque client reçoit 1 PDF par semaine selon son
+              ancienneté.
+            </p>
+          </div>
+        </div>
+      </main>
+
+      {/* Modal de prévisualisation */}
+      {previewId && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg w-full max-w-5xl h-[90vh] flex flex-col">
+            {/* Header modal */}
+            <div className="p-4 border-b flex items-center justify-between">
+              <h3 className="font-semibold text-gray-800">{previewTitle}</h3>
+              <button
+                onClick={() => setPreviewId(null)}
+                className="text-gray-500 hover:text-gray-700 text-2xl"
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Iframe preview */}
+            <div className="flex-1 overflow-hidden">
+              <iframe
+                src={`/api/pdfs/generated/${previewId}/preview`}
+                className="w-full h-full border-0"
+                title="Prévisualisation PDF"
+              />
+            </div>
+
+            {/* Actions modal */}
+            <div className="p-4 border-t flex justify-end gap-3">
+              <button
+                onClick={() => setPreviewId(null)}
+                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
+              >
+                Fermer
+              </button>
+              <button
+                onClick={() => handleReject(previewId)}
+                className="px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200"
+              >
+                ❌ Rejeter
+              </button>
+              <button
+                onClick={() => handleValidate(previewId)}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+              >
+                ✅ Valider
               </button>
             </div>
           </div>
         </div>
-
-        {/* Info format */}
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
-          <p className="text-sm text-yellow-800">
-            <strong>Format des noms :</strong> Les PDFs doivent être nommés avec un numéro au début.
-            <br />
-            Exemples : <code className="bg-yellow-100 px-1 rounded">01_bienvenue.pdf</code>,
-            <code className="bg-yellow-100 px-1 rounded ml-1">02_utilisation.pdf</code>,
-            <code className="bg-yellow-100 px-1 rounded ml-1">03_recettes.pdf</code>
-          </p>
-        </div>
-
-        {/* Liste des PDFs */}
-        {pdfs.length === 0 ? (
-          <div className="bg-white rounded-lg shadow-sm p-8 text-center">
-            <p className="text-gray-500 mb-4">Aucun PDF pour le moment</p>
-            <p className="text-sm text-gray-400">
-              Ajoutez des PDFs pour les envoyer automatiquement aux clients chaque semaine
-            </p>
-          </div>
-        ) : (
-          <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-            <table className="min-w-full">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">#</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Titre</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase hidden sm:table-cell">Fichier</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase hidden md:table-cell">Taille</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase hidden md:table-cell">Ajouté le</th>
-                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {pdfs.map((pdf) => (
-                  <tr key={pdf.filename} className="hover:bg-gray-50">
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center justify-center w-8 h-8 bg-green-100 text-green-800 font-bold rounded-full text-sm">
-                        {pdf.number}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="font-medium text-gray-900">{pdf.title}</span>
-                    </td>
-                    <td className="px-4 py-3 hidden sm:table-cell">
-                      <span className="text-sm text-gray-500">{pdf.filename}</span>
-                    </td>
-                    <td className="px-4 py-3 hidden md:table-cell">
-                      <span className="text-sm text-gray-500">{formatSize(pdf.size)}</span>
-                    </td>
-                    <td className="px-4 py-3 hidden md:table-cell">
-                      <span className="text-sm text-gray-500">{formatDate(pdf.uploadedAt)}</span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex justify-end gap-2">
-                        <a
-                          href={pdf.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3 py-1 text-sm bg-gray-100 text-gray-700 rounded hover:bg-gray-200"
-                        >
-                          Voir
-                        </a>
-                        <button
-                          onClick={() => handleDelete(pdf.filename)}
-                          disabled={deleting[pdf.filename]}
-                          className="px-3 py-1 text-sm bg-red-100 text-red-700 rounded hover:bg-red-200 disabled:opacity-50"
-                        >
-                          {deleting[pdf.filename] ? '...' : 'Suppr'}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Info envoi automatique */}
-        <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4">
-          <p className="text-sm text-blue-800">
-            <strong>Envoi automatique :</strong> Les PDFs sont envoyés automatiquement à 8h (heure Abidjan) chaque jour.
-            <br />
-            Chaque client reçoit 1 PDF par semaine, dans l'ordre des numéros.
-          </p>
-        </div>
-      </main>
+      )}
     </div>
   )
 }

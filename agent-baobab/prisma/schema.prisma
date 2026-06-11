@@ -83,3 +83,62 @@ model Conversation {
   @@index([adSource])
   @@index([pricingTier])
 }
+
+// Paramètres par conversation (IA ON/OFF)
+model ConversationSettings {
+  id            Int      @id @default(autoincrement())
+  customerPhone String   @unique
+  aiEnabled     Boolean  @default(true)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([customerPhone])
+}
+
+// Suivi des PDFs envoyés aux clients
+model PdfTracking {
+  id            Int      @id @default(autoincrement())
+  customerPhone String
+  customerName  String?
+
+  lastPdfNumber Int      @default(0)
+  lastSentAt    DateTime?
+
+  firstPurchaseAt DateTime
+
+  status        String   @default("active")
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([customerPhone])
+  @@index([status])
+  @@index([lastSentAt])
+}
+
+// PDFs générés par l'IA (Claude)
+model GeneratedPdf {
+  id            Int      @id @default(autoincrement())
+
+  ideaKey       String
+  title         String
+  description   String?
+
+  weekNumber    Int?
+
+  htmlContent   String
+
+  status        String   @default("draft")
+
+  pdfFilename   String?
+  pdfUrl        String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  validatedAt   DateTime?
+
+  @@unique([ideaKey])
+  @@index([status])
+  @@index([weekNumber])
+}
