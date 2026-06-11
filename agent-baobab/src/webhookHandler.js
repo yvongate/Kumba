@@ -97,6 +97,40 @@ function maskPhone(phone) {
 }
 
 /**
+ * Calculer un délai réaliste pour simuler une vraie personne qui tape
+ * @param {string} clientMessage - Message du client (pour évaluer le temps de lecture)
+ * @param {string} response - Réponse à envoyer (pour évaluer le temps de frappe)
+ * @returns {number} - Délai en millisecondes
+ */
+function calculateRealisticDelay(clientMessage, response) {
+  // Temps de lecture du message client (environ 200ms par mot)
+  const clientWords = clientMessage.split(/\s+/).length;
+  const readingTime = Math.min(clientWords * 200, 2000); // Max 2 sec de lecture
+
+  // Temps de "réflexion" aléatoire (2-4 secondes)
+  const thinkingTime = 2000 + Math.random() * 2000;
+
+  // Temps de frappe (environ 50ms par caractère, mais plafonné)
+  const responseLength = response.length;
+  const typingTime = Math.min(responseLength * 30, 4000); // Max 4 sec de frappe
+
+  // Total avec variation aléatoire (+/- 20%)
+  const baseDelay = readingTime + thinkingTime + typingTime;
+  const variation = baseDelay * (0.8 + Math.random() * 0.4);
+
+  // Minimum 3 secondes, maximum 10 secondes
+  return Math.max(3000, Math.min(Math.round(variation), 10000));
+}
+
+/**
+ * Attendre un délai donné
+ * @param {number} ms - Délai en millisecondes
+ */
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
  * Vérification webhook Meta (GET)
  * @param {object} query - Query params de la requête
  * @returns {string|number} - Challenge token ou 403
@@ -203,6 +237,11 @@ export async function handleIncomingMessage(body) {
 
     // Mettre a jour le cache
     conversationsCache.set(from, conversationHistory);
+
+    // Calculer un délai réaliste pour simuler une vraie personne
+    const delay = calculateRealisticDelay(messageText, claudeResponse.response);
+    console.log(`⏳ Attente ${(delay / 1000).toFixed(1)}s avant réponse...`);
+    await sleep(delay);
 
     // Envoyer la réponse sur WhatsApp (avec images si détectées)
     await sendResponseWithImages(from, claudeResponse.response);
