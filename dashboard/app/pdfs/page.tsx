@@ -482,7 +482,7 @@ export default function PdfsPage() {
         <div className="bg-white rounded-lg shadow-sm p-4">
           <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
             <span className="text-2xl">📅</span>
-            Calendrier des PDFs ({calendar.length}/20)
+            Calendrier des PDFs ({calendar.length})
           </h2>
 
           {calendar.length === 0 ? (
@@ -530,9 +530,8 @@ export default function PdfsPage() {
 
           <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-sm text-blue-800">
-              <strong>Envoi automatique :</strong> Les PDFs validés sont envoyés à 8h
-              (heure Abidjan). Chaque client reçoit 1 PDF par semaine selon son
-              ancienneté.
+              <strong>Envoi automatique :</strong> Chaque client reçoit 1 PDF par semaine à 8h (heure Abidjan).
+              Semaine 1 → PDF 1, Semaine 2 → PDF 2, etc. Pas de limite !
             </p>
           </div>
         </div>
