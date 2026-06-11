@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
+    "build": "npx prisma generate && npx prisma db push",
     "export-csv": "node scripts/export-csv.js",
     "upload-meta": "node scripts/upload-to-meta.js",
     "db:studio": "npx prisma studio",
