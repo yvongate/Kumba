@@ -1,0 +1,297 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import Link from 'next/link'
+
+interface DeliveredClient {
+  id: number
+  phone: string
+  customerName: string | null
+  deliveryAddress: string | null
+  orderValue: number
+  orderQuantity: number
+  deliveredAt: string
+  lastMessage: string
+  lastMessageAt: string
+  messageCount: number
+}
+
+interface Message {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+  createdAt: string
+  isManual?: boolean
+}
+
+export default function ClientsLivresPage() {
+  const [clients, setClients] = useState<DeliveredClient[]>([])
+  const [loading, setLoading] = useState(true)
+  const [selectedPhone, setSelectedPhone] = useState<string | null>(null)
+  const [selectedName, setSelectedName] = useState<string>('')
+  const [messages, setMessages] = useState<Message[]>([])
+  const [loadingMessages, setLoadingMessages] = useState(false)
+
+  // Message manuel
+  const [manualMessage, setManualMessage] = useState('')
+  const [sending, setSending] = useState(false)
+
+  useEffect(() => {
+    fetchClients()
+  }, [])
+
+  async function fetchClients() {
+    try {
+      const res = await fetch('/api/clients-livres', { cache: 'no-store' })
+      const data = await res.json()
+      setClients(Array.isArray(data) ? data : [])
+    } catch (error) {
+      console.error('Erreur chargement clients:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function fetchMessages(phone: string) {
+    setLoadingMessages(true)
+    try {
+      const res = await fetch(`/api/conversations/${encodeURIComponent(phone)}`, { cache: 'no-store' })
+      const data = await res.json()
+      setMessages(Array.isArray(data) ? data : [])
+    } catch (error) {
+      console.error('Erreur chargement messages:', error)
+    } finally {
+      setLoadingMessages(false)
+    }
+  }
+
+  function handleSelectClient(client: DeliveredClient) {
+    setSelectedPhone(client.phone)
+    setSelectedName(client.customerName || client.phone)
+    fetchMessages(client.phone)
+  }
+
+  async function handleSendManual() {
+    if (!selectedPhone || !manualMessage.trim() || sending) return
+
+    setSending(true)
+    try {
+      const res = await fetch('/api/send-manual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: selectedPhone,
+          message: manualMessage.trim()
+        })
+      })
+
+      if (!res.ok) throw new Error('Erreur envoi')
+
+      setManualMessage('')
+      // Recharger les messages
+      await fetchMessages(selectedPhone)
+    } catch (error) {
+      console.error('Erreur envoi:', error)
+      alert('Erreur lors de l\'envoi')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  function formatDate(dateStr: string): string {
+    return new Date(dateStr).toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  }
+
+  function formatPrice(value: number): string {
+    return new Intl.NumberFormat('fr-FR').format(value) + ' FCFA'
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+        <div className="text-gray-500">Chargement...</div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-100">
+      {/* Header */}
+      <header className="bg-white shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-800">
+              Clients Livrés
+            </h1>
+            <p className="text-sm text-gray-500">
+              {clients.length} client(s) ayant reçu leur commande
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/"
+              className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm"
+            >
+              Toutes les conversations
+            </Link>
+            <Link
+              href="/commandes"
+              className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm"
+            >
+              Commandes
+            </Link>
+            <Link
+              href="/pdfs"
+              className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm"
+            >
+              PDFs
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 py-6">
+        <div className="flex flex-col lg:flex-row gap-6">
+
+          {/* Liste des clients livrés */}
+          <div className="lg:w-1/3">
+            <div className="bg-white rounded-lg shadow-sm">
+              <div className="p-4 border-b">
+                <h2 className="font-semibold text-gray-800">Clients livrés</h2>
+              </div>
+
+              {clients.length === 0 ? (
+                <div className="p-6 text-center text-gray-500">
+                  Aucun client livré pour le moment
+                </div>
+              ) : (
+                <div className="divide-y max-h-[70vh] overflow-y-auto">
+                  {clients.map((client) => (
+                    <div
+                      key={client.id}
+                      onClick={() => handleSelectClient(client)}
+                      className={`p-4 cursor-pointer hover:bg-gray-50 transition-colors ${
+                        selectedPhone === client.phone ? 'bg-green-50 border-l-4 border-green-500' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-medium text-gray-900">
+                          {client.customerName || 'Client'}
+                        </span>
+                        <span className="text-xs text-green-600 bg-green-100 px-2 py-1 rounded-full">
+                          Livré
+                        </span>
+                      </div>
+                      <p className="text-sm text-gray-500 truncate">
+                        {client.phone}
+                      </p>
+                      <div className="flex items-center justify-between mt-2 text-xs text-gray-400">
+                        <span>{formatPrice(client.orderValue)}</span>
+                        <span>{client.messageCount} msg</span>
+                      </div>
+                      <p className="text-xs text-gray-400 mt-1">
+                        Livré le {formatDate(client.deliveredAt)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Conversation */}
+          <div className="lg:w-2/3">
+            <div className="bg-white rounded-lg shadow-sm h-[80vh] flex flex-col">
+              {/* Header conversation */}
+              <div className="p-4 border-b">
+                {selectedPhone ? (
+                  <div>
+                    <h2 className="font-semibold text-gray-800">{selectedName}</h2>
+                    <p className="text-sm text-gray-500">{selectedPhone}</p>
+                  </div>
+                ) : (
+                  <p className="text-gray-500">Sélectionnez un client pour voir sa conversation</p>
+                )}
+              </div>
+
+              {/* Messages */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                {loadingMessages ? (
+                  <div className="text-center text-gray-500">Chargement...</div>
+                ) : selectedPhone ? (
+                  messages.length === 0 ? (
+                    <div className="text-center text-gray-500">Aucun message</div>
+                  ) : (
+                    messages.map((msg) => (
+                      <div
+                        key={msg.id}
+                        className={`flex ${msg.role === 'assistant' ? 'justify-start' : 'justify-end'}`}
+                      >
+                        <div
+                          className={`max-w-[80%] rounded-lg p-3 ${
+                            msg.role === 'assistant'
+                              ? msg.isManual
+                                ? 'bg-yellow-100 text-yellow-900'
+                                : 'bg-gray-100 text-gray-800'
+                              : 'bg-green-600 text-white'
+                          }`}
+                        >
+                          <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
+                          <p className={`text-xs mt-1 ${
+                            msg.role === 'assistant' ? 'text-gray-400' : 'text-green-200'
+                          }`}>
+                            {new Date(msg.createdAt).toLocaleTimeString('fr-FR', {
+                              hour: '2-digit',
+                              minute: '2-digit'
+                            })}
+                            {msg.isManual && ' (manuel)'}
+                          </p>
+                        </div>
+                      </div>
+                    ))
+                  )
+                ) : (
+                  <div className="flex items-center justify-center h-full text-gray-400">
+                    Cliquez sur un client pour voir la conversation
+                  </div>
+                )}
+              </div>
+
+              {/* Input message manuel */}
+              {selectedPhone && (
+                <div className="p-4 border-t">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={manualMessage}
+                      onChange={(e) => setManualMessage(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handleSendManual()}
+                      placeholder="Envoyer un message manuel..."
+                      className="flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                    />
+                    <button
+                      onClick={handleSendManual}
+                      disabled={!manualMessage.trim() || sending}
+                      className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
+                    >
+                      {sending ? '...' : 'Envoyer'}
+                    </button>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-2">
+                    Message envoyé en tant que Kumba (intervention manuelle)
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}

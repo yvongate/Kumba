@@ -227,6 +227,12 @@ function DashboardContent() {
               >
                 PDFs
               </a>
+              <a
+                href="/clients-livres"
+                className="px-2 md:px-3 py-1 bg-emerald-600 text-white text-xs md:text-sm rounded hover:bg-emerald-700"
+              >
+                Livrés
+              </a>
               <button
                 onClick={handleLogout}
                 disabled={loggingOut}
