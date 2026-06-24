@@ -124,11 +124,18 @@ export default function CommandesPage() {
     }
   }
 
-  async function exportCSV() {
+  async function exportCSV(all = false) {
+    if (all && !confirm('Re-télécharger TOUTES les commandes (même déjà exportées) ? À utiliser si tu veux un fichier complet.')) {
+      return
+    }
+
     setExporting(true)
 
     try {
-      const res = await fetch('/api/commandes/export-csv', { cache: 'no-store' })
+      const url = all
+        ? '/api/commandes/export-csv?all=true'
+        : '/api/commandes/export-csv'
+      const res = await fetch(url, { cache: 'no-store' })
 
       if (!res.ok) {
         const error = await res.json()
@@ -137,13 +144,14 @@ export default function CommandesPage() {
 
       // Telecharger le fichier CSV
       const blob = await res.blob()
-      const url = window.URL.createObjectURL(blob)
+      const dlUrl = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
-      a.href = url
-      a.download = `conversions-export-${new Date().toISOString().split('T')[0]}.csv`
+      a.href = dlUrl
+      const prefix = all ? 'conversions-complet' : 'conversions-export'
+      a.download = `${prefix}-${new Date().toISOString().split('T')[0]}.csv`
       document.body.appendChild(a)
       a.click()
-      window.URL.revokeObjectURL(url)
+      window.URL.revokeObjectURL(dlUrl)
       document.body.removeChild(a)
 
       // Recharger les commandes pour mettre a jour les statuts
@@ -189,13 +197,20 @@ export default function CommandesPage() {
             <div className="flex flex-wrap items-center gap-2 md:gap-4">
               {commandesNonExportees > 0 && (
                 <button
-                  onClick={exportCSV}
+                  onClick={() => exportCSV(false)}
                   disabled={exporting}
                   className="px-2 md:px-4 py-1 md:py-2 bg-orange-500 text-white text-xs md:text-sm rounded hover:bg-orange-600 disabled:bg-gray-400 disabled:cursor-not-allowed"
                 >
                   {exporting ? 'Export...' : `CSV (${commandesNonExportees})`}
                 </button>
               )}
+              <button
+                onClick={() => exportCSV(true)}
+                disabled={exporting}
+                className="px-2 md:px-4 py-1 md:py-2 bg-gray-500 text-white text-xs md:text-sm rounded hover:bg-gray-600 disabled:bg-gray-400 disabled:cursor-not-allowed"
+              >
+                {exporting ? '...' : 'Tout re-télécharger'}
+              </button>
               <Link href="/relances" className="text-purple-600 hover:text-purple-800 text-sm">
                 Relances
               </Link>

@@ -11,6 +11,7 @@ interface DeliveredClient {
   orderValue: number
   orderQuantity: number
   deliveredAt: string
+  isActive: boolean
   lastMessage: string
   lastMessageAt: string
   messageCount: number
@@ -36,19 +37,46 @@ export default function ClientsLivresPage() {
   const [manualMessage, setManualMessage] = useState('')
   const [sending, setSending] = useState(false)
 
+  // Filtre actif / inactif
+  const [filter, setFilter] = useState<'active' | 'inactive'>('active')
+  const [togglingId, setTogglingId] = useState<number | null>(null)
+
   useEffect(() => {
     fetchClients()
-  }, [])
+  }, [filter])
 
   async function fetchClients() {
     try {
-      const res = await fetch('/api/clients-livres', { cache: 'no-store' })
+      const res = await fetch(`/api/clients-livres?status=${filter}`, { cache: 'no-store' })
       const data = await res.json()
       setClients(Array.isArray(data) ? data : [])
     } catch (error) {
       console.error('Erreur chargement clients:', error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function toggleActive(client: DeliveredClient) {
+    setTogglingId(client.id)
+    try {
+      const res = await fetch(`/api/clients-livres/${client.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !client.isActive })
+      })
+      if (!res.ok) throw new Error('Erreur')
+      // Le client change de statut → il sort de la liste filtrée
+      await fetchClients()
+      if (selectedPhone === client.phone) {
+        setSelectedPhone(null)
+        setMessages([])
+      }
+    } catch (error) {
+      console.error('Erreur changement statut:', error)
+      alert('Erreur lors du changement de statut')
+    } finally {
+      setTogglingId(null)
     }
   }
 
@@ -130,7 +158,7 @@ export default function ClientsLivresPage() {
               Clients Livrés
             </h1>
             <p className="text-sm text-gray-500">
-              {clients.length} client(s) ayant reçu leur commande
+              {clients.length} client(s) {filter === 'active' ? 'actifs' : 'inactifs'}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -146,18 +174,6 @@ export default function ClientsLivresPage() {
             >
               Commandes
             </Link>
-            <Link
-              href="/pdfs"
-              className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm"
-            >
-              PDFs
-            </Link>
-            <Link
-              href="/wellness"
-              className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 text-sm"
-            >
-              Wellness
-            </Link>
           </div>
         </div>
       </header>
@@ -169,12 +185,36 @@ export default function ClientsLivresPage() {
           <div className="lg:w-1/3">
             <div className="bg-white rounded-lg shadow-sm">
               <div className="p-4 border-b">
-                <h2 className="font-semibold text-gray-800">Clients livrés</h2>
+                <h2 className="font-semibold text-gray-800 mb-3">Clients livrés</h2>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setFilter('active')}
+                    className={`px-3 py-1 rounded-full text-sm font-medium ${
+                      filter === 'active'
+                        ? 'bg-green-600 text-white'
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    }`}
+                  >
+                    Actifs
+                  </button>
+                  <button
+                    onClick={() => setFilter('inactive')}
+                    className={`px-3 py-1 rounded-full text-sm font-medium ${
+                      filter === 'inactive'
+                        ? 'bg-gray-700 text-white'
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    }`}
+                  >
+                    Inactifs
+                  </button>
+                </div>
               </div>
 
               {clients.length === 0 ? (
                 <div className="p-6 text-center text-gray-500">
-                  Aucun client livré pour le moment
+                  {filter === 'active'
+                    ? 'Aucun client actif pour le moment'
+                    : 'Aucun client inactif'}
                 </div>
               ) : (
                 <div className="divide-y max-h-[70vh] overflow-y-auto">
@@ -190,9 +230,15 @@ export default function ClientsLivresPage() {
                         <span className="font-medium text-gray-900">
                           {client.customerName || 'Client'}
                         </span>
-                        <span className="text-xs text-green-600 bg-green-100 px-2 py-1 rounded-full">
-                          Livré
-                        </span>
+                        {client.isActive ? (
+                          <span className="text-xs text-green-600 bg-green-100 px-2 py-1 rounded-full">
+                            Actif
+                          </span>
+                        ) : (
+                          <span className="text-xs text-gray-500 bg-gray-200 px-2 py-1 rounded-full">
+                            Inactif
+                          </span>
+                        )}
                       </div>
                       <p className="text-sm text-gray-500 truncate">
                         {client.phone}
@@ -204,6 +250,24 @@ export default function ClientsLivresPage() {
                       <p className="text-xs text-gray-400 mt-1">
                         Livré le {formatDate(client.deliveredAt)}
                       </p>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          toggleActive(client)
+                        }}
+                        disabled={togglingId === client.id}
+                        className={`mt-3 w-full px-3 py-1.5 text-xs font-medium rounded-lg disabled:opacity-50 ${
+                          client.isActive
+                            ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                            : 'bg-green-600 text-white hover:bg-green-700'
+                        }`}
+                      >
+                        {togglingId === client.id
+                          ? '...'
+                          : client.isActive
+                            ? 'Marquer inactif'
+                            : 'Réactiver'}
+                      </button>
                     </div>
                   ))}
                 </div>

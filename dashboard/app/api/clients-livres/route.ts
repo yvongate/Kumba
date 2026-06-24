@@ -1,16 +1,23 @@
-import { NextResponse } from 'next/server'
-import prisma from '@/lib/prisma'
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
 
-// GET /api/clients-livres - Obtenir les clients livrés avec leurs conversations
-export async function GET() {
+// GET /api/clients-livres?status=active|inactive|all - Clients livrés avec conversations
+export async function GET(request: NextRequest) {
   try {
+    // Filtre actif/inactif (défaut: actifs uniquement)
+    const status = request.nextUrl.searchParams.get('status') || 'active'
+    const where: { deliveryStatus: string; isActive?: boolean } = {
+      deliveryStatus: 'delivered'
+    }
+    if (status === 'active') where.isActive = true
+    else if (status === 'inactive') where.isActive = false
+    // status === 'all' → pas de filtre isActive
+
     // Récupérer les conversions livrées
     const deliveredOrders = await prisma.conversion.findMany({
-      where: {
-        deliveryStatus: 'delivered'
-      },
+      where,
       orderBy: {
         deliveredAt: 'desc'
       },
@@ -23,6 +30,7 @@ export async function GET() {
         orderValue: true,
         orderQuantity: true,
         deliveredAt: true,
+        isActive: true,
         createdAt: true
       }
     })

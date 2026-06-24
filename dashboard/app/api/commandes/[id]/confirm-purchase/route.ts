@@ -86,27 +86,7 @@ export async function POST(
       },
     })
 
-    // TODO: Envoyer a Meta CAPI en temps reel (optionnel)
-    // Pour l'instant, le Purchase sera exporte via CSV comme InitiateCheckout
-
-    // Initialiser le tracking PDF pour ce client (envoi hebdomadaire)
-    try {
-      await prisma.pdfTracking.upsert({
-        where: { customerPhone: initiateCheckout.customerPhoneRaw || '' },
-        update: {}, // Ne pas écraser si déjà existant (client récurrent)
-        create: {
-          customerPhone: initiateCheckout.customerPhoneRaw || '',
-          customerName: initiateCheckout.customerName || null,
-          firstPurchaseAt: new Date(),
-          lastPdfNumber: 0,
-          status: 'active',
-        },
-      })
-      console.log(`📋 PDF tracking initialisé pour ${initiateCheckout.customerPhoneRaw?.slice(-4)}`)
-    } catch (pdfError) {
-      console.error('⚠️ Erreur init PDF tracking (non-bloquant):', pdfError)
-      // Non-bloquant, on continue
-    }
+    // Le Purchase sera exporté via CSV (upload manuel sur Facebook)
 
     return NextResponse.json({
       success: true,

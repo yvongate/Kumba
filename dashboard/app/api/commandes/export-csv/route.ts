@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 
 // Désactiver le cache
@@ -57,13 +57,13 @@ function formatEventTime(unixTimestamp: number): string {
   return new Date(unixTimestamp * 1000).toISOString()
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    // Recuperer toutes les conversions non exportees
+    // ?all=true -> ré-exporter TOUTES les commandes (même déjà exportées)
+    const exportAll = request.nextUrl.searchParams.get('all') === 'true'
+
     const conversions = await prisma.conversion.findMany({
-      where: {
-        exportedAt: null,
-      },
+      where: exportAll ? {} : { exportedAt: null },
       orderBy: {
         createdAt: 'asc',
       },
@@ -71,7 +71,7 @@ export async function GET() {
 
     if (conversions.length === 0) {
       return NextResponse.json(
-        { error: 'Aucune commande a exporter' },
+        { error: exportAll ? 'Aucune commande en base' : 'Aucune nouvelle commande a exporter' },
         { status: 404 }
       )
     }
@@ -116,7 +116,9 @@ export async function GET() {
 
     // Retourner le CSV en fichier telechargeagle
     const date = new Date().toISOString().split('T')[0]
-    const filename = `conversions-export-${date}.csv`
+    const filename = exportAll
+      ? `conversions-complet-${date}.csv`
+      : `conversions-export-${date}.csv`
 
     return new NextResponse(csv, {
       headers: {

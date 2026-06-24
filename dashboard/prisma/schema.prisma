@@ -43,12 +43,12 @@ model Conversion {
   // Relance client
   followUpSentAt   DateTime?  // Date de la dernière relance
 
-  // Wellness check hebdomadaire (suivi bien-etre)
-  lastWellnessCheckAt DateTime?  // Date du dernier message de suivi bien-etre
-
   // Statut de livraison (pour tracking Purchase)
   deliveryStatus   String?   @default("pending") // "pending", "delivered", "cancelled"
   deliveredAt      DateTime?           // Date de livraison confirmee
+
+  // Statut client actif (géré manuellement par Yvon)
+  isActive         Boolean   @default(true) // false = client inactif (n'a pas renouvelé)
 
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -90,58 +90,4 @@ model ConversationSettings {
   updatedAt     DateTime @updatedAt
 
   @@index([customerPhone])
-}
-
-// Suivi des PDFs envoyés aux clients
-model PdfTracking {
-  id            Int      @id @default(autoincrement())
-  customerPhone String
-  customerName  String?
-
-  lastPdfNumber Int      @default(0)  // Dernier numéro de PDF envoyé (0 = aucun)
-  lastSentAt    DateTime?             // Date du dernier envoi
-
-  // Date de la première commande (Purchase) - point de départ
-  firstPurchaseAt DateTime
-
-  // Statut: active (reçoit les PDFs), completed (tous reçus), paused (mis en pause manuellement)
-  status        String   @default("active")
-
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  @@unique([customerPhone])
-  @@index([status])
-  @@index([lastSentAt])
-}
-
-// PDFs générés par l'IA (Claude)
-model GeneratedPdf {
-  id            Int      @id @default(autoincrement())
-
-  // Identifiant de l'idée (ex: "guide-demarrage", "7-premiers-jours")
-  ideaKey       String
-  title         String
-  description   String?
-
-  // Numéro dans le calendrier (1 = semaine 1, 2 = semaine 2, etc.)
-  weekNumber    Int?
-
-  // Contenu HTML généré par Claude
-  htmlContent   String
-
-  // Statut: draft (généré, en attente), validated (validé), rejected (rejeté)
-  status        String   @default("draft")
-
-  // Fichier PDF final (après validation)
-  pdfFilename   String?
-  pdfUrl        String?
-
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  validatedAt   DateTime?
-
-  @@unique([ideaKey])
-  @@index([status])
-  @@index([weekNumber])
 }
