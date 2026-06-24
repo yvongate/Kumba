@@ -9,15 +9,20 @@ export async function detectOrder(conversationHistory) {
   // Préparer le prompt d'analyse pour Claude
   const analysisPrompt = `Analyse cette conversation et détermine si le client a passé une commande COMPLÈTE.
 
-Une commande est complète si TOUTES ces informations sont présentes :
+Une commande est complète si CES 3 informations sont présentes :
 1. Nom complet du client
 2. Adresse de livraison (commune, quartier, repères)
 3. Numéro de téléphone
-4. Quantité de sachets
+
+Le produit est vendu en "Pack 4 Sachets" (1 pack = 4 sachets). Le client peut commander plusieurs packs.
+- "quantity" = NOMBRE DE PACKS commandés (PAS le nombre de sachets)
+- Si le client a parlé en sachets, convertis : 4 sachets = 1 pack, 8 sachets = 2 packs, etc.
+- ⚠️ Si le nombre est AMBIGU (on ne sait pas s'il parle de packs ou de sachets) et que ce n'a PAS été clarifié/confirmé dans la conversation, mets quantity = 1 (ne jamais surestimer)
+- Si le client ne précise pas du tout, mets quantity = 1
 
 IMPORTANT :
 - Si le client dit "je vais réfléchir", "je reviens", "plus tard" → commande NON complète
-- Si une info manque → commande NON complète
+- Si une des 3 infos (nom, adresse, téléphone) manque → commande NON complète
 - Si le client pose juste des questions → commande NON complète
 
 Réponds UNIQUEMENT avec un JSON dans ce format exact :
@@ -26,7 +31,7 @@ Réponds UNIQUEMENT avec un JSON dans ce format exact :
   "fullName": "nom complet ou null",
   "address": "adresse complète ou null",
   "phone": "numéro ou null",
-  "quantity": nombre ou null
+  "quantity": nombre de packs (1 par défaut)
 }
 
 Historique de la conversation :
@@ -51,7 +56,7 @@ ${formatConversationForAnalysis(conversationHistory)}`;
         fullName: orderData.fullName,
         address: orderData.address,
         phone: orderData.phone,
-        quantity: orderData.quantity,
+        quantity: orderData.quantity && orderData.quantity > 0 ? orderData.quantity : 1,
       } : null,
     };
   } catch (error) {

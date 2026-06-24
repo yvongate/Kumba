@@ -21,11 +21,6 @@ export const config = {
   yvon: {
     phoneNumber: process.env.YVON_WHATSAPP_NUMBER,
   },
-  meta: {
-    datasetId: process.env.META_DATASET_ID,
-    capiAccessToken: process.env.META_CAPI_ACCESS_TOKEN,
-    testEventCode: process.env.META_TEST_EVENT_CODE,
-  },
   product: {
     name: process.env.PRODUCT_NAME || 'Poudre de Baobab Bio',
     price500g: parseInt(process.env.PRODUCT_PRICE_500G) || 12000,

@@ -38,8 +38,7 @@ SYSTEM_PROMPT = SYSTEM_PROMPT
   .replace(/\{\{PROMO_ACTIVE\}\}/g, promo.active ? 'oui' : 'non')
   .replace(/\{\{PROMO_ENDS_IN\}\}/g, promo.endsIn || '')
   .replace(/\{\{PROMO_MESSAGE\}\}/g, promo.message || '')
-  .replace(/\{\{ADVISOR_SUPPORT\}\}/g, accomp.advisor || '')
-  .replace(/\{\{PDF_GUIDES\}\}/g, accomp.guides || '');
+  .replace(/\{\{ADVISOR_SUPPORT\}\}/g, accomp.advisor || '');
 
 /**
  * Envoyer un message à Claude et obtenir une réponse

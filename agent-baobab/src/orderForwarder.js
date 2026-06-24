@@ -1,5 +1,16 @@
 import { sendTelegramMessage } from './telegramClient.js';
 import { config } from './config.js';
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+
+// Prix du pack depuis products.json (source unique de vérité)
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const productsConfig = JSON.parse(
+  readFileSync(join(__dirname, 'config', 'products.json'), 'utf-8')
+);
+const PACK_PRICE = productsConfig.products[0].price;
+const PACK_NAME = productsConfig.products[0].name;
 
 /**
  * Formater et envoyer une commande sur Telegram
@@ -10,8 +21,9 @@ import { config } from './config.js';
 export async function forwardOrderToYvon(orderData, customerPhone) {
   const { fullName, address, phone, quantity } = orderData;
 
-  // Calculer le prix total
-  const totalPrice = quantity * config.product.price500g;
+  // Nombre de packs (défaut 1) et prix total
+  const packs = quantity && quantity > 0 ? quantity : 1;
+  const totalPrice = packs * PACK_PRICE;
 
   // Formater le message pour Telegram (Markdown)
   const message = `🆕 *NOUVELLE COMMANDE BAOBAB*
@@ -24,7 +36,7 @@ export async function forwardOrderToYvon(orderData, customerPhone) {
 ${address}
 
 📦 *Commande:*
-${quantity} sachet(s) de 500g = *${totalPrice.toLocaleString()} ${config.product.currency}*
+${packs} × ${PACK_NAME} = *${totalPrice.toLocaleString()} ${config.product.currency}*
 
 💰 *Paiement:* À la livraison (cash)
 
@@ -36,7 +48,7 @@ ${quantity} sachet(s) de 500g = *${totalPrice.toLocaleString()} ${config.product
     await sendTelegramMessage(message);
 
     console.log(`✅ Commande envoyée sur Telegram`);
-    console.log(`📦 Client: ${fullName} | ${quantity} sachet(s) | ${totalPrice} FCFA`);
+    console.log(`📦 Client: ${fullName} | ${packs} pack(s) | ${totalPrice} FCFA`);
   } catch (error) {
     console.error('❌ Erreur envoi commande Telegram:', error.message);
     throw error;

@@ -8,7 +8,6 @@
     "start": "node src/index.js",
     "build": "npx prisma generate && npx prisma db push",
     "export-csv": "node scripts/export-csv.js",
-    "upload-meta": "node scripts/upload-to-meta.js",
     "db:studio": "npx prisma studio",
     "db:migrate": "npx prisma migrate dev"
   },
@@ -31,7 +30,6 @@
     "express": "^4.19.2",
     "express-rate-limit": "^8.4.1",
     "lru-cache": "^11.3.5",
-    "node-cron": "^3.0.3",
     "prisma": "^5.22.0"
   },
   "engines": {

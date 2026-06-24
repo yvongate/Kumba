@@ -1,4 +1,3 @@
-import { trackPurchase } from './metaCapiClient.js';
 import prisma from './database/prismaClient.js';
 
 /**
@@ -45,17 +44,6 @@ export async function confirmPurchase(customerPhone, conversionId) {
   if (order.deliveryStatus === 'delivered') {
     throw new Error(`Cette commande a déjà été livrée`);
   }
-
-  // Préparer les données de commande pour Purchase
-  const orderData = {
-    fullName: order.customerName,
-    address: order.deliveryAddress,
-    phone: order.deliveryPhone || order.customerPhoneRaw,
-    quantity: order.orderQuantity,
-  };
-
-  // Envoyer événement Purchase à Meta CAPI (si activé)
-  // await trackPurchase(orderData, customerPhone, order.ctwaClid);
 
   // Marquer la commande comme livrée dans la DB
   await prisma.conversion.update({

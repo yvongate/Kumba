@@ -1,6 +1,16 @@
 import prisma from './prismaClient.js';
 import crypto from 'crypto';
 import { config } from '../config.js';
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+
+// Prix du pack depuis products.json (source unique de vérité)
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const productsConfig = JSON.parse(
+  readFileSync(join(__dirname, '..', 'config', 'products.json'), 'utf-8')
+);
+const PACK_PRICE = productsConfig.products[0].price;
 
 /**
  * Hash une valeur pour Meta CAPI (SHA256)
@@ -48,6 +58,9 @@ function extractCityFromAddress(address) {
 export async function saveConversion(eventName, orderData, customerPhone, ctwaClid = null) {
   const { fullName, address, phone, quantity } = orderData;
 
+  // Nombre de packs commandés (défaut: 1 pack)
+  const packs = quantity && quantity > 0 ? quantity : 1;
+
   // Separer prenom et nom
   const nameParts = fullName.trim().split(' ');
   const firstName = nameParts[0] || '';
@@ -58,8 +71,8 @@ export async function saveConversion(eventName, orderData, customerPhone, ctwaCl
   const phoneForId = phone || customerPhone;
   const eventId = `${eventName}_${phoneForId}_${eventTime}`;
 
-  // Calculer valeur commande
-  const orderValue = quantity * config.product.price500g;
+  // Valeur commande = nombre de packs × prix du pack (products.json)
+  const orderValue = packs * PACK_PRICE;
 
   // Extraire ville
   const city = extractCityFromAddress(address);
@@ -81,7 +94,7 @@ export async function saveConversion(eventName, orderData, customerPhone, ctwaCl
       deliveryAddress: address || null,
       deliveryPhone: phone || customerPhone || null,
       orderValue,
-      orderQuantity: quantity,
+      orderQuantity: packs,
       currency: 'XOF',
       productName: config.product.name,
       contentType: 'product',
@@ -150,18 +163,6 @@ export async function markAsExported(ids) {
 }
 
 /**
- * Marquer une conversion comme envoyee a CAPI (temps reel)
- * @param {number} id - ID de la conversion
- * @returns {Promise<void>}
- */
-export async function markAsSentToCapi(id) {
-  await prisma.conversion.update({
-    where: { id },
-    data: { sentToCapiAt: new Date() },
-  });
-}
-
-/**
  * Recuperer toutes les conversions (pour debug/stats)
  * @param {number} limit - Nombre max
  * @returns {Promise<Array>}
@@ -173,25 +174,6 @@ export async function getAllConversions(limit = 100) {
       createdAt: 'desc',
     },
   });
-}
-
-/**
- * Compter les conversions par statut
- * @returns {Promise<object>}
- */
-export async function getConversionStats() {
-  const [total, unexported, sentToCapi] = await Promise.all([
-    prisma.conversion.count(),
-    prisma.conversion.count({ where: { exportedAt: null } }),
-    prisma.conversion.count({ where: { sentToCapiAt: { not: null } } }),
-  ]);
-
-  return {
-    total,
-    unexported,
-    exported: total - unexported,
-    sentToCapi,
-  };
 }
 
 /**

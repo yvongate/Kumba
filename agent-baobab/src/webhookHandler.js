@@ -2,10 +2,8 @@ import { sendMessageToClaude } from './claudeClient.js';
 import { sendWhatsAppMessage, sendWhatsAppImage, markAsRead } from './whatsappClient.js';
 import { detectOrder, shouldCheckForOrder } from './orderDetector.js';
 import { forwardOrderToYvon } from './orderForwarder.js';
-// import { trackInitiateCheckout } from './metaCapiClient.js'; // DESACTIVE - Export CSV uniquement
 import { registerPendingOrder } from './purchaseTracker.js';
 import { saveInitiateCheckout } from './database/conversionsRepository.js';
-// import { markAsSentToCapi } from './database/conversationsRepository.js'; // DESACTIVE - Export CSV uniquement
 import { saveMessage, getConversationHistory as getConversationFromDB, isAiEnabled } from './database/conversationsRepository.js';
 import { LRUCache } from 'lru-cache';
 
@@ -277,20 +275,6 @@ export async function handleIncomingMessage(body) {
           console.error('⚠️ Erreur sauvegarde DB (non-bloquant):', dbError.message);
         }
 
-        // 2. Meta CAPI temps reel - DESACTIVE (export CSV uniquement)
-        // Pour reactiver plus tard, decommenter ce bloc:
-        /*
-        try {
-          await trackInitiateCheckout(orderData, from, ctwaClid);
-          console.log('✅ Meta CAPI temps reel: succes');
-
-          if (savedConversion) {
-            await markAsSentToCapi(savedConversion.id);
-          }
-        } catch (capiError) {
-          console.log('⏭️ Meta CAPI temps reel: indisponible (sera dans CSV)');
-        }
-        */
         console.log('📋 Commande sauvegardee - Export CSV via dashboard');
 
         // 3. Enregistrer pour suivi Purchase apres livraison
