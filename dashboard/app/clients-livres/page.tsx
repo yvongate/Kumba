@@ -25,6 +25,13 @@ interface Message {
   isManual?: boolean
 }
 
+const RELANCE_TYPES: { key: string; label: string; media?: 'pdf' | 'video' }[] = [
+  { key: 'nouvelles', label: 'Prise de nouvelles' },
+  { key: 'guide_pdf', label: 'Guide PDF', media: 'pdf' },
+  { key: 'temoignage_video', label: 'Vidéo témoignage', media: 'video' },
+  { key: 'rachat', label: 'Fin de cure / rachat' },
+]
+
 export default function ClientsLivresPage() {
   const [clients, setClients] = useState<DeliveredClient[]>([])
   const [loading, setLoading] = useState(true)
@@ -40,6 +47,12 @@ export default function ClientsLivresPage() {
   // Filtre actif / inactif
   const [filter, setFilter] = useState<'active' | 'inactive'>('active')
   const [togglingId, setTogglingId] = useState<number | null>(null)
+
+  // Relances
+  const [relanceHistory, setRelanceHistory] = useState<Record<string, string | null>>({})
+  const [relanceType, setRelanceType] = useState('nouvelles')
+  const [relanceMediaUrl, setRelanceMediaUrl] = useState('')
+  const [sendingRelance, setSendingRelance] = useState(false)
 
   useEffect(() => {
     fetchClients()
@@ -96,7 +109,59 @@ export default function ClientsLivresPage() {
   function handleSelectClient(client: DeliveredClient) {
     setSelectedPhone(client.phone)
     setSelectedName(client.customerName || client.phone)
+    setRelanceType('nouvelles')
+    setRelanceMediaUrl('')
     fetchMessages(client.phone)
+    fetchRelanceHistory(client.phone)
+  }
+
+  async function fetchRelanceHistory(phone: string) {
+    try {
+      const res = await fetch(`/api/relance?phone=${encodeURIComponent(phone)}`, { cache: 'no-store' })
+      const data = await res.json()
+      setRelanceHistory(data && typeof data === 'object' && !data.error ? data : {})
+    } catch {
+      setRelanceHistory({})
+    }
+  }
+
+  async function handleSendRelance() {
+    if (!selectedPhone || sendingRelance) return
+    const def = RELANCE_TYPES.find((r) => r.key === relanceType)
+    if (def?.media && !relanceMediaUrl.trim()) {
+      alert(`Colle d'abord le lien ${def.media === 'video' ? 'de la vidéo' : 'du PDF'}`)
+      return
+    }
+    setSendingRelance(true)
+    try {
+      const res = await fetch('/api/relance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: selectedPhone,
+          type: relanceType,
+          mediaUrl: relanceMediaUrl.trim() || null,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Erreur')
+      alert(data.active ? 'Relance envoyée (gratuit, client actif) ✅' : 'Relance envoyée via template ✅')
+      setRelanceMediaUrl('')
+      await fetchRelanceHistory(selectedPhone)
+      await fetchMessages(selectedPhone)
+    } catch (error) {
+      alert(`Erreur: ${error instanceof Error ? error.message : 'inconnue'}`)
+    } finally {
+      setSendingRelance(false)
+    }
+  }
+
+  function formatAgo(dateStr: string | null): string {
+    if (!dateStr) return 'jamais'
+    const days = Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000)
+    if (days <= 0) return "aujourd'hui"
+    if (days === 1) return 'hier'
+    return `il y a ${days} j`
   }
 
   async function handleSendManual() {
@@ -104,11 +169,10 @@ export default function ClientsLivresPage() {
 
     setSending(true)
     try {
-      const res = await fetch('/api/send-manual', {
+      const res = await fetch(`/api/conversations/${encodeURIComponent(selectedPhone)}/send-manual`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          phone: selectedPhone,
           message: manualMessage.trim()
         })
       })
@@ -289,6 +353,53 @@ export default function ClientsLivresPage() {
                   <p className="text-gray-500">Sélectionnez un client pour voir sa conversation</p>
                 )}
               </div>
+
+              {/* Module Relance */}
+              {selectedPhone && (
+                <div className="p-3 border-b bg-gray-50">
+                  <span className="text-xs font-semibold text-gray-500 uppercase">Relances</span>
+                  <div className="grid grid-cols-2 gap-1 my-2 text-xs">
+                    {RELANCE_TYPES.map((t) => (
+                      <div key={t.key} className="flex justify-between bg-white rounded px-2 py-1 border">
+                        <span className="text-gray-600 truncate">{t.label}</span>
+                        <span className={relanceHistory[t.key] ? 'text-gray-500 ml-2 shrink-0' : 'text-gray-300 ml-2 shrink-0'}>
+                          {formatAgo(relanceHistory[t.key] || null)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value={relanceType}
+                      onChange={(e) => {
+                        setRelanceType(e.target.value)
+                        setRelanceMediaUrl('')
+                      }}
+                      className="border rounded px-2 py-1.5 text-sm"
+                    >
+                      {RELANCE_TYPES.map((t) => (
+                        <option key={t.key} value={t.key}>{t.label}</option>
+                      ))}
+                    </select>
+                    {RELANCE_TYPES.find((t) => t.key === relanceType)?.media && (
+                      <input
+                        type="url"
+                        value={relanceMediaUrl}
+                        onChange={(e) => setRelanceMediaUrl(e.target.value)}
+                        placeholder={`Lien ${RELANCE_TYPES.find((t) => t.key === relanceType)?.media === 'video' ? 'de la vidéo' : 'du PDF'}`}
+                        className="flex-1 border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      />
+                    )}
+                    <button
+                      onClick={handleSendRelance}
+                      disabled={sendingRelance}
+                      className="px-4 py-1.5 bg-purple-600 text-white text-sm rounded hover:bg-purple-700 disabled:bg-gray-400"
+                    >
+                      {sendingRelance ? '...' : 'Relancer'}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Messages */}
               <div className="flex-1 overflow-y-auto p-4 space-y-3">

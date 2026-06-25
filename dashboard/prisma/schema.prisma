@@ -91,3 +91,16 @@ model ConversationSettings {
 
   @@index([customerPhone])
 }
+
+// Historique des relances envoyées aux clients (par type)
+model Relance {
+  id            Int      @id @default(autoincrement())
+  customerPhone String
+  type          String
+  channel       String   @default("session")
+  mediaUrl      String?
+  sentAt        DateTime @default(now())
+
+  @@index([customerPhone])
+  @@index([type])
+}

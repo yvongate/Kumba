@@ -23,7 +23,6 @@ export async function GET(request: NextRequest) {
       },
       select: {
         id: true,
-        customerPhone: true,
         customerPhoneRaw: true,
         customerName: true,
         deliveryAddress: true,
@@ -38,7 +37,7 @@ export async function GET(request: NextRequest) {
     // Pour chaque client livré, récupérer le résumé de conversation
     const clientsWithConversations = await Promise.all(
       deliveredOrders.map(async (order) => {
-        const phone = order.customerPhoneRaw || order.customerPhone
+        const phone = order.customerPhoneRaw || ''
 
         // Récupérer le dernier message et le compte
         const messages = await prisma.conversation.findMany({

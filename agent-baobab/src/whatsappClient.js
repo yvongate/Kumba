@@ -173,6 +173,89 @@ export async function sendWhatsAppDocument(to, documentUrl, filename, caption = 
 }
 
 /**
+ * Envoyer une vidéo WhatsApp via URL
+ * @param {string} to - Numéro du destinataire
+ * @param {string} videoUrl - URL publique de la vidéo
+ * @param {string} caption - Légende optionnelle
+ * @returns {Promise<object>}
+ */
+export async function sendWhatsAppVideo(to, videoUrl, caption = '') {
+  try {
+    const payload = {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: to,
+      type: 'video',
+      video: { link: videoUrl },
+    };
+    if (caption) payload.video.caption = caption;
+
+    const response = await axios.post(WHATSAPP_API_URL, payload, {
+      headers: {
+        'Authorization': `Bearer ${config.whatsapp.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      timeout: API_TIMEOUT,
+    });
+
+    console.log(`🎥 Vidéo WhatsApp envoyée`);
+    return response.data;
+  } catch (error) {
+    console.error('❌ Erreur envoi vidéo WhatsApp:', error.response?.data || error.message);
+    throw error;
+  }
+}
+
+/**
+ * Envoyer un template WhatsApp avec un en-tête média (document ou vidéo)
+ * @param {string} to - Numéro du destinataire
+ * @param {string} templateName - Nom du template approuvé
+ * @param {string} mediaType - 'document' | 'video' | 'image'
+ * @param {string} mediaUrl - URL publique du fichier
+ * @param {string} languageCode - Code langue (défaut 'fr')
+ * @returns {Promise<object>}
+ */
+export async function sendWhatsAppTemplateMedia(to, templateName, mediaType, mediaUrl, languageCode = 'fr') {
+  try {
+    const mediaParam = { type: mediaType };
+    mediaParam[mediaType] = { link: mediaUrl };
+
+    const response = await axios.post(
+      WHATSAPP_API_URL,
+      {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: to,
+        type: 'template',
+        template: {
+          name: templateName,
+          language: { code: languageCode },
+          components: [
+            {
+              type: 'header',
+              parameters: [mediaParam],
+            },
+          ],
+        },
+      },
+      {
+        headers: {
+          'Authorization': `Bearer ${config.whatsapp.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: API_TIMEOUT,
+      }
+    );
+
+    console.log(`✅ Template média "${templateName}" envoyé`);
+    return response.data;
+  } catch (error) {
+    console.error('❌ Erreur envoi template média WhatsApp:', error.response?.data || error.message);
+    throw error;
+  }
+}
+
+/**
  * Marquer un message WhatsApp comme lu
  * @param {string} messageId - ID du message WhatsApp
  * @returns {Promise<object>}

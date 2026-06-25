@@ -176,6 +176,44 @@ app.post('/api/follow-up/bulk', async (req, res) => {
   }
 });
 
+// POST /api/relance - Envoyer une relance (texte / PDF / vidéo) à un client
+app.post('/api/relance', async (req, res) => {
+  try {
+    const { phone, type, mediaUrl } = req.body;
+
+    if (!phone || !type) {
+      return res.status(400).json({ error: 'phone et type requis' });
+    }
+
+    const { sendRelance } = await import('./relanceHandler.js');
+    const result = await sendRelance(phone, type, mediaUrl || null);
+
+    res.json(result);
+  } catch (error) {
+    console.error('❌ Erreur relance:', error);
+    res.status(500).json({ error: error.message || 'Erreur serveur' });
+  }
+});
+
+// GET /api/relance/history?phone= - Historique des relances par type
+app.get('/api/relance/history', async (req, res) => {
+  try {
+    const { phone } = req.query;
+
+    if (!phone) {
+      return res.status(400).json({ error: 'phone requis' });
+    }
+
+    const { getRelanceHistory } = await import('./relanceHandler.js');
+    const history = await getRelanceHistory(phone);
+
+    res.json(history);
+  } catch (error) {
+    console.error('❌ Erreur historique relance:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
 // Démarrer le serveur
 const PORT = config.app.port;
 
