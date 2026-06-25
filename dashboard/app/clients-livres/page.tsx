@@ -51,7 +51,7 @@ export default function ClientsLivresPage() {
   // Relances
   const [relanceHistory, setRelanceHistory] = useState<Record<string, string | null>>({})
   const [relanceType, setRelanceType] = useState('nouvelles')
-  const [relanceMediaUrl, setRelanceMediaUrl] = useState('')
+  const [relanceFile, setRelanceFile] = useState<File | null>(null)
   const [sendingRelance, setSendingRelance] = useState(false)
 
   useEffect(() => {
@@ -110,7 +110,7 @@ export default function ClientsLivresPage() {
     setSelectedPhone(client.phone)
     setSelectedName(client.customerName || client.phone)
     setRelanceType('nouvelles')
-    setRelanceMediaUrl('')
+    setRelanceFile(null)
     fetchMessages(client.phone)
     fetchRelanceHistory(client.phone)
   }
@@ -128,25 +128,38 @@ export default function ClientsLivresPage() {
   async function handleSendRelance() {
     if (!selectedPhone || sendingRelance) return
     const def = RELANCE_TYPES.find((r) => r.key === relanceType)
-    if (def?.media && !relanceMediaUrl.trim()) {
-      alert(`Colle d'abord le lien ${def.media === 'video' ? 'de la vidéo' : 'du PDF'}`)
+    if (def?.media && !relanceFile) {
+      alert(`Choisis d'abord ${def.media === 'video' ? 'une vidéo' : 'un PDF'}`)
       return
     }
     setSendingRelance(true)
     try {
-      const res = await fetch('/api/relance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone: selectedPhone,
-          type: relanceType,
-          mediaUrl: relanceMediaUrl.trim() || null,
-        }),
-      })
+      let res: Response
+      if (def?.media && relanceFile) {
+        // Envoi avec fichier (upload vers WhatsApp via le backend)
+        res = await fetch(
+          `/api/relance/media?phone=${encodeURIComponent(selectedPhone)}&type=${encodeURIComponent(relanceType)}`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': relanceFile.type || 'application/octet-stream',
+              'x-filename': relanceFile.name,
+            },
+            body: relanceFile,
+          }
+        )
+      } else {
+        // Relance texte
+        res = await fetch('/api/relance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: selectedPhone, type: relanceType }),
+        })
+      }
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Erreur')
       alert(data.active ? 'Relance envoyée (gratuit, client actif) ✅' : 'Relance envoyée via template ✅')
-      setRelanceMediaUrl('')
+      setRelanceFile(null)
       await fetchRelanceHistory(selectedPhone)
       await fetchMessages(selectedPhone)
     } catch (error) {
@@ -373,7 +386,7 @@ export default function ClientsLivresPage() {
                       value={relanceType}
                       onChange={(e) => {
                         setRelanceType(e.target.value)
-                        setRelanceMediaUrl('')
+                        setRelanceFile(null)
                       }}
                       className="border rounded px-2 py-1.5 text-sm"
                     >
@@ -382,13 +395,20 @@ export default function ClientsLivresPage() {
                       ))}
                     </select>
                     {RELANCE_TYPES.find((t) => t.key === relanceType)?.media && (
-                      <input
-                        type="url"
-                        value={relanceMediaUrl}
-                        onChange={(e) => setRelanceMediaUrl(e.target.value)}
-                        placeholder={`Lien ${RELANCE_TYPES.find((t) => t.key === relanceType)?.media === 'video' ? 'de la vidéo' : 'du PDF'}`}
-                        className="flex-1 border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      />
+                      <label className="flex-1 flex items-center gap-2 border rounded px-2 py-1.5 text-sm cursor-pointer bg-white hover:bg-gray-50">
+                        <span className="px-2 py-0.5 bg-purple-100 text-purple-700 rounded text-xs whitespace-nowrap">
+                          Choisir un fichier
+                        </span>
+                        <span className="text-gray-500 truncate">
+                          {relanceFile ? relanceFile.name : (RELANCE_TYPES.find((t) => t.key === relanceType)?.media === 'video' ? 'Aucune vidéo' : 'Aucun PDF')}
+                        </span>
+                        <input
+                          type="file"
+                          accept={RELANCE_TYPES.find((t) => t.key === relanceType)?.media === 'video' ? 'video/*' : 'application/pdf'}
+                          onChange={(e) => setRelanceFile(e.target.files?.[0] || null)}
+                          className="hidden"
+                        />
+                      </label>
                     )}
                     <button
                       onClick={handleSendRelance}

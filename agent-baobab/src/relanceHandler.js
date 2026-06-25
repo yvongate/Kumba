@@ -61,18 +61,18 @@ async function isWithin24h(phone) {
  * Envoyer une relance à un client
  * @param {string} phone - Numéro du client
  * @param {string} type - 'nouvelles' | 'guide_pdf' | 'temoignage_video' | 'rachat'
- * @param {string|null} mediaUrl - URL du PDF/vidéo (requis pour guide_pdf et temoignage_video)
+ * @param {object|null} media - { id: mediaId } (fichier uploadé) OU { link: url }, requis pour guide_pdf/temoignage_video
  * @returns {Promise<{success: boolean, channel: string, active: boolean}>}
  */
-export async function sendRelance(phone, type, mediaUrl = null) {
+export async function sendRelance(phone, type, media = null) {
   const def = RELANCE_TYPES[type];
   if (!def) {
     throw new Error(`Type de relance inconnu: ${type}`);
   }
 
   // Les relances média ont besoin d'un fichier
-  if (def.media && !mediaUrl) {
-    throw new Error(`Un lien ${def.media === 'video' ? 'vidéo' : 'PDF'} est requis pour ce type de relance`);
+  if (def.media && !media) {
+    throw new Error(`Un fichier ${def.media === 'video' ? 'vidéo' : 'PDF'} est requis pour ce type de relance`);
   }
 
   const active = await isWithin24h(phone);
@@ -81,9 +81,9 @@ export async function sendRelance(phone, type, mediaUrl = null) {
   if (active) {
     // Fenêtre 24h ouverte → envoi libre (gratuit)
     if (def.media === 'document') {
-      await sendWhatsAppDocument(phone, mediaUrl, 'Guide-Mon-Bao.pdf', def.text);
+      await sendWhatsAppDocument(phone, media, 'Guide-Mon-Bao.pdf', def.text);
     } else if (def.media === 'video') {
-      await sendWhatsAppVideo(phone, mediaUrl, def.text);
+      await sendWhatsAppVideo(phone, media, def.text);
     } else {
       await sendWhatsAppMessage(phone, def.text);
     }
@@ -91,7 +91,7 @@ export async function sendRelance(phone, type, mediaUrl = null) {
   } else {
     // Client dormant → template approuvé (payant)
     if (def.media) {
-      await sendWhatsAppTemplateMedia(phone, def.template, def.media, mediaUrl);
+      await sendWhatsAppTemplateMedia(phone, def.template, def.media, media);
     } else {
       await sendWhatsAppTemplate(phone, def.template, 'fr');
     }
@@ -99,8 +99,9 @@ export async function sendRelance(phone, type, mediaUrl = null) {
   }
 
   // Tracer la relance (pour l'historique par type)
+  const mediaRef = media?.link || (media?.id ? `wa-id:${media.id}` : null);
   await prisma.relance.create({
-    data: { customerPhone: phone, type, channel, mediaUrl: mediaUrl || null },
+    data: { customerPhone: phone, type, channel, mediaUrl: mediaRef },
   });
 
   // Ajouter au fil de conversation (visible dans le dashboard)

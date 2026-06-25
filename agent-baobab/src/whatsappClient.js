@@ -127,25 +127,23 @@ export async function sendWhatsAppImage(to, imageUrl, caption = '') {
 }
 
 /**
- * Envoyer un document (PDF) WhatsApp via URL
+ * Envoyer un document (PDF) WhatsApp
  * @param {string} to - Numéro du destinataire
- * @param {string} documentUrl - URL publique du document
+ * @param {object} media - { link: url } OU { id: mediaId } (fichier uploadé)
  * @param {string} filename - Nom du fichier affiché
  * @param {string} caption - Légende optionnelle
  * @returns {Promise<object>}
  */
-export async function sendWhatsAppDocument(to, documentUrl, filename, caption = '') {
+export async function sendWhatsAppDocument(to, media, filename, caption = '') {
   try {
     const payload = {
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
       to: to,
       type: 'document',
-      document: {
-        link: documentUrl,
-        filename: filename,
-      },
+      document: { ...media },
     };
+    if (filename) payload.document.filename = filename;
 
     // Ajouter la légende si fournie
     if (caption) {
@@ -173,20 +171,20 @@ export async function sendWhatsAppDocument(to, documentUrl, filename, caption = 
 }
 
 /**
- * Envoyer une vidéo WhatsApp via URL
+ * Envoyer une vidéo WhatsApp
  * @param {string} to - Numéro du destinataire
- * @param {string} videoUrl - URL publique de la vidéo
+ * @param {object} media - { link: url } OU { id: mediaId } (fichier uploadé)
  * @param {string} caption - Légende optionnelle
  * @returns {Promise<object>}
  */
-export async function sendWhatsAppVideo(to, videoUrl, caption = '') {
+export async function sendWhatsAppVideo(to, media, caption = '') {
   try {
     const payload = {
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
       to: to,
       type: 'video',
-      video: { link: videoUrl },
+      video: { ...media },
     };
     if (caption) payload.video.caption = caption;
 
@@ -211,14 +209,14 @@ export async function sendWhatsAppVideo(to, videoUrl, caption = '') {
  * @param {string} to - Numéro du destinataire
  * @param {string} templateName - Nom du template approuvé
  * @param {string} mediaType - 'document' | 'video' | 'image'
- * @param {string} mediaUrl - URL publique du fichier
+ * @param {object} media - { link: url } OU { id: mediaId } (fichier uploadé)
  * @param {string} languageCode - Code langue (défaut 'fr')
  * @returns {Promise<object>}
  */
-export async function sendWhatsAppTemplateMedia(to, templateName, mediaType, mediaUrl, languageCode = 'fr') {
+export async function sendWhatsAppTemplateMedia(to, templateName, mediaType, media, languageCode = 'fr') {
   try {
     const mediaParam = { type: mediaType };
-    mediaParam[mediaType] = { link: mediaUrl };
+    mediaParam[mediaType] = { ...media };
 
     const response = await axios.post(
       WHATSAPP_API_URL,
@@ -253,6 +251,38 @@ export async function sendWhatsAppTemplateMedia(to, templateName, mediaType, med
     console.error('❌ Erreur envoi template média WhatsApp:', error.response?.data || error.message);
     throw error;
   }
+}
+
+/**
+ * Uploader un fichier vers les serveurs média de WhatsApp.
+ * Retourne un media ID utilisable pour envoyer (pas de stockage de notre côté).
+ * @param {Buffer} buffer - Contenu du fichier
+ * @param {string} mimeType - Type MIME (ex: application/pdf, video/mp4)
+ * @param {string} filename - Nom du fichier
+ * @returns {Promise<string>} - media ID
+ */
+export async function uploadWhatsAppMedia(buffer, mimeType, filename = 'file') {
+  const url = `https://graph.facebook.com/v21.0/${config.whatsapp.phoneNumberId}/media`;
+
+  const form = new FormData();
+  form.append('messaging_product', 'whatsapp');
+  form.append('type', mimeType);
+  form.append('file', new Blob([buffer], { type: mimeType }), filename);
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${config.whatsapp.accessToken}` },
+    body: form,
+  });
+
+  const data = await res.json();
+  if (!res.ok || !data.id) {
+    console.error('❌ Erreur upload média WhatsApp:', data);
+    throw new Error(data?.error?.message || 'Upload média échoué');
+  }
+
+  console.log(`⬆️ Média uploadé sur WhatsApp (id: ${data.id})`);
+  return data.id;
 }
 
 /**

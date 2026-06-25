@@ -176,7 +176,7 @@ app.post('/api/follow-up/bulk', async (req, res) => {
   }
 });
 
-// POST /api/relance - Envoyer une relance (texte / PDF / vidéo) à un client
+// POST /api/relance - Relance texte (ou média par lien) à un client
 app.post('/api/relance', async (req, res) => {
   try {
     const { phone, type, mediaUrl } = req.body;
@@ -186,11 +186,40 @@ app.post('/api/relance', async (req, res) => {
     }
 
     const { sendRelance } = await import('./relanceHandler.js');
-    const result = await sendRelance(phone, type, mediaUrl || null);
+    const media = mediaUrl ? { link: mediaUrl } : null;
+    const result = await sendRelance(phone, type, media);
 
     res.json(result);
   } catch (error) {
     console.error('❌ Erreur relance:', error);
+    res.status(500).json({ error: error.message || 'Erreur serveur' });
+  }
+});
+
+// POST /api/relance/media?phone=&type= - Relance avec fichier uploadé (PDF/vidéo)
+// Le fichier est dans le body brut, son type dans Content-Type, son nom dans x-filename
+app.post('/api/relance/media', express.raw({ type: () => true, limit: '30mb' }), async (req, res) => {
+  try {
+    const { phone, type } = req.query;
+    const mime = req.headers['content-type'];
+    const filename = req.headers['x-filename'] || 'fichier';
+
+    if (!phone || !type) {
+      return res.status(400).json({ error: 'phone et type requis' });
+    }
+    if (!req.body || !req.body.length) {
+      return res.status(400).json({ error: 'Fichier manquant' });
+    }
+
+    const { uploadWhatsAppMedia } = await import('./whatsappClient.js');
+    const { sendRelance } = await import('./relanceHandler.js');
+
+    const mediaId = await uploadWhatsAppMedia(req.body, mime, filename);
+    const result = await sendRelance(phone, type, { id: mediaId });
+
+    res.json(result);
+  } catch (error) {
+    console.error('❌ Erreur relance média:', error);
     res.status(500).json({ error: error.message || 'Erreur serveur' });
   }
 });
