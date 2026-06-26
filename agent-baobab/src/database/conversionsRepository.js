@@ -1,16 +1,7 @@
 import prisma from './prismaClient.js';
 import crypto from 'crypto';
 import { config } from '../config.js';
-import { readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
-
-// Prix du pack depuis products.json (source unique de vérité)
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const productsConfig = JSON.parse(
-  readFileSync(join(__dirname, '..', 'config', 'products.json'), 'utf-8')
-);
-const PACK_PRICE = productsConfig.products[0].price;
+import { packPrice as PACK_PRICE } from '../config/productConfig.js';
 
 /**
  * Hash une valeur pour Meta CAPI (SHA256)

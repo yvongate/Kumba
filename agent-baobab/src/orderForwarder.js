@@ -1,16 +1,6 @@
 import { sendTelegramMessage } from './telegramClient.js';
 import { config } from './config.js';
-import { readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
-
-// Prix du pack depuis products.json (source unique de vérité)
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const productsConfig = JSON.parse(
-  readFileSync(join(__dirname, 'config', 'products.json'), 'utf-8')
-);
-const PACK_PRICE = productsConfig.products[0].price;
-const PACK_NAME = productsConfig.products[0].name;
+import { packPrice as PACK_PRICE, packName as PACK_NAME } from './config/productConfig.js';
 
 /**
  * Formater et envoyer une commande sur Telegram
