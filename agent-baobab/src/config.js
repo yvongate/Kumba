@@ -22,10 +22,9 @@ export const config = {
     phoneNumber: process.env.YVON_WHATSAPP_NUMBER,
   },
   product: {
+    // Les prix réels sont dans src/config/products.json (source unique).
     name: process.env.PRODUCT_NAME || 'Poudre de Baobab Bio',
-    price500g: parseInt(process.env.PRODUCT_PRICE_500G) || 12000,
     currency: process.env.PRODUCT_CURRENCY || 'FCFA',
-    formats: process.env.PRODUCT_FORMATS || '500g',
     deliveryZone: process.env.DELIVERY_ZONE || 'Abidjan',
   },
   app: {
