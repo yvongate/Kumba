@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { backendFetch } from '@/lib/backend'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
-
-const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000'
 
 // GET /api/relance?phone=... - Historique des relances par type
 export async function GET(request: NextRequest) {
@@ -13,9 +12,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'phone requis' }, { status: 400 })
     }
 
-    const res = await fetch(
-      `${BACKEND_URL}/api/relance/history?phone=${encodeURIComponent(phone)}`,
-      { cache: 'no-store', headers: { 'x-api-key': process.env.INTERNAL_API_KEY || '' } }
+    const res = await backendFetch(
+      `/api/relance/history?phone=${encodeURIComponent(phone)}`,
+      { cache: 'no-store' }
     )
 
     if (!res.ok) throw new Error('Erreur backend')
@@ -37,12 +36,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'phone et type requis' }, { status: 400 })
     }
 
-    const res = await fetch(`${BACKEND_URL}/api/relance`, {
+    const res = await backendFetch('/api/relance', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': process.env.INTERNAL_API_KEY || '',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ phone, type, mediaUrl: mediaUrl || null }),
     })
 

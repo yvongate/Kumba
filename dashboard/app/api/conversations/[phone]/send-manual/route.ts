@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { backendFetch } from '@/lib/backend'
 
 // Désactiver le cache
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
-
-// URL du backend Express (à ajuster selon ton déploiement)
-const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000'
 
 export async function POST(
   request: NextRequest,
@@ -24,12 +22,9 @@ export async function POST(
     }
 
     // Appeler le backend Express pour envoyer le message
-    const response = await fetch(`${BACKEND_URL}/api/send-manual`, {
+    const response = await backendFetch('/api/send-manual', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': process.env.INTERNAL_API_KEY || '',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         phone: decodedPhone,
         message: message.trim(),

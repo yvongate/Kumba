@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { backendFetch } from '@/lib/backend'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
-
-const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000'
 
 // POST /api/relance/media?phone=&type= - Transfère un fichier (PDF/vidéo) vers le backend
 export async function POST(request: NextRequest) {
@@ -22,15 +21,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Fichier vide' }, { status: 400 })
     }
 
-    const res = await fetch(
-      `${BACKEND_URL}/api/relance/media?phone=${encodeURIComponent(phone)}&type=${encodeURIComponent(type)}`,
+    const res = await backendFetch(
+      `/api/relance/media?phone=${encodeURIComponent(phone)}&type=${encodeURIComponent(type)}`,
       {
         method: 'POST',
-        headers: {
-          'Content-Type': mime,
-          'x-filename': filename,
-          'x-api-key': process.env.INTERNAL_API_KEY || '',
-        },
+        headers: { 'Content-Type': mime, 'x-filename': filename },
         body: buf,
       }
     )
