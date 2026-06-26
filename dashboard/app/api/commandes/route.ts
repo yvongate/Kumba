@@ -7,12 +7,19 @@ export const revalidate = 0
 
 export async function GET() {
   try {
-    // Recuperer toutes les conversions (commandes)
-    const conversions = await prisma.conversion.findMany({
-      orderBy: {
-        createdAt: 'desc',
-      },
-    })
+    // Liste limitée aux 500 plus récentes + stats calculées EN BASE
+    // (évite de charger toute la table à chaque rafraîchissement)
+    const [conversions, totalCommandes, totalPurchases, revenuAgg, nonExportees] =
+      await Promise.all([
+        prisma.conversion.findMany({ orderBy: { createdAt: 'desc' }, take: 500 }),
+        prisma.conversion.count({ where: { eventName: 'InitiateCheckout' } }),
+        prisma.conversion.count({ where: { eventName: 'Purchase' } }),
+        prisma.conversion.aggregate({
+          where: { eventName: 'Purchase' },
+          _sum: { orderValue: true },
+        }),
+        prisma.conversion.count({ where: { exportedAt: null } }),
+      ])
 
     // Transformer pour l'affichage
     const commandes = conversions.map((conv) => ({
@@ -31,7 +38,15 @@ export async function GET() {
       createdAt: conv.createdAt.toISOString(),
     }))
 
-    return NextResponse.json(commandes)
+    return NextResponse.json({
+      commandes,
+      stats: {
+        totalCommandes,
+        totalPurchases,
+        totalRevenu: revenuAgg._sum.orderValue || 0,
+        commandesNonExportees: nonExportees,
+      },
+    })
   } catch (error) {
     console.error('Erreur API commandes:', error)
     return NextResponse.json({ error: 'Erreur serveur' }, { status: 500 })

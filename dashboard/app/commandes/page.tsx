@@ -29,6 +29,7 @@ interface DeletingState {
 
 export default function CommandesPage() {
   const [commandes, setCommandes] = useState<Commande[]>([])
+  const [stats, setStats] = useState({ totalCommandes: 0, totalPurchases: 0, totalRevenu: 0, commandesNonExportees: 0 })
   const [loading, setLoading] = useState(true)
   const [confirming, setConfirming] = useState<ConfirmingState>({})
   const [deleting, setDeleting] = useState<DeletingState>({})
@@ -37,7 +38,7 @@ export default function CommandesPage() {
 
   useEffect(() => {
     fetchCommandes()
-    const interval = setInterval(fetchCommandes, 10000) // Refresh toutes les 10s
+    const interval = setInterval(fetchCommandes, 20000) // Refresh toutes les 20s
     return () => clearInterval(interval)
   }, [])
 
@@ -45,7 +46,8 @@ export default function CommandesPage() {
     try {
       const res = await fetch('/api/commandes', { cache: 'no-store' })
       const data = await res.json()
-      setCommandes(data)
+      setCommandes(Array.isArray(data.commandes) ? data.commandes : [])
+      if (data.stats) setStats(data.stats)
       setLoading(false)
     } catch (error) {
       console.error('Erreur chargement commandes:', error)
@@ -176,13 +178,8 @@ export default function CommandesPage() {
     }
   }
 
-  // Calculer les stats
-  const totalCommandes = commandes.filter(c => c.eventName === 'InitiateCheckout').length
-  const totalPurchases = commandes.filter(c => c.eventName === 'Purchase').length
-  const totalRevenu = commandes
-    .filter(c => c.eventName === 'Purchase')
-    .reduce((sum, c) => sum + c.orderValue, 0)
-  const commandesNonExportees = commandes.filter(c => !c.exportedAt).length
+  // Stats calculées côté serveur (sur toute la base, pas seulement la liste affichée)
+  const { totalCommandes, totalPurchases, totalRevenu, commandesNonExportees } = stats
 
   return (
     <div className="min-h-screen bg-gray-100">

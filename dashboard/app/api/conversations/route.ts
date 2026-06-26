@@ -7,41 +7,31 @@ export const revalidate = 0
 
 export async function GET() {
   try {
-    // Recuperer toutes les conversations groupees par numero de telephone
-    const conversations = await prisma.conversation.findMany({
-      orderBy: {
-        createdAt: 'desc',
-      },
-    })
+    // Agrégation côté base (au lieu de charger TOUS les messages en mémoire) :
+    // - groupBy : nombre de messages par numéro
+    // - DISTINCT ON : le dernier message de chaque numéro (1 ligne par numéro)
+    const [groups, lasts] = await Promise.all([
+      prisma.conversation.groupBy({
+        by: ['customerPhone'],
+        _count: { _all: true },
+      }),
+      prisma.$queryRaw<Array<{ customerPhone: string; content: string; createdAt: Date }>>`
+        SELECT DISTINCT ON ("customerPhone") "customerPhone", content, "createdAt"
+        FROM "Conversation"
+        ORDER BY "customerPhone", "createdAt" DESC
+      `,
+    ])
 
-    // Grouper par numero de telephone
-    const grouped = conversations.reduce((acc, conv) => {
-      if (!acc[conv.customerPhone]) {
-        acc[conv.customerPhone] = []
-      }
-      acc[conv.customerPhone].push(conv)
-      return acc
-    }, {} as Record<string, typeof conversations>)
+    const countByPhone = new Map(groups.map((g) => [g.customerPhone, g._count._all]))
 
-    // Transformer en liste avec resume
-    const summaries = Object.entries(grouped).map(([phone, messages]) => {
-      const sorted = messages.sort((a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      )
-      const lastMessage = sorted[0]
-
-      return {
-        customerPhone: phone,
-        lastMessage: lastMessage.content.slice(0, 50) + (lastMessage.content.length > 50 ? '...' : ''),
-        lastMessageAt: lastMessage.createdAt.toISOString(),
-        messageCount: messages.length,
-      }
-    })
-
-    // Trier par dernier message
-    summaries.sort((a, b) =>
-      new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()
-    )
+    const summaries = lasts
+      .map((l) => ({
+        customerPhone: l.customerPhone,
+        lastMessage: l.content.slice(0, 50) + (l.content.length > 50 ? '...' : ''),
+        lastMessageAt: new Date(l.createdAt).toISOString(),
+        messageCount: countByPhone.get(l.customerPhone) || 0,
+      }))
+      .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime())
 
     return NextResponse.json(summaries)
   } catch (error) {

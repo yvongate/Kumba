@@ -47,8 +47,8 @@ function DashboardContent() {
   // Charger la liste des conversations
   useEffect(() => {
     fetchConversations()
-    // Polling toutes les 5 secondes
-    const interval = setInterval(fetchConversations, 5000)
+    // Polling toutes les 20 secondes (liste des conversations)
+    const interval = setInterval(fetchConversations, 20000)
     return () => clearInterval(interval)
   }, [])
 
@@ -57,8 +57,8 @@ function DashboardContent() {
     if (selectedPhone) {
       fetchMessages(selectedPhone)
       fetchAiStatus(selectedPhone)
-      // Polling pour les nouveaux messages
-      const interval = setInterval(() => fetchMessages(selectedPhone), 3000)
+      // Polling pour les nouveaux messages (conversation ouverte)
+      const interval = setInterval(() => fetchMessages(selectedPhone), 6000)
       return () => clearInterval(interval)
     }
   }, [selectedPhone])

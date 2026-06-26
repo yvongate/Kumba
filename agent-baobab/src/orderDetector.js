@@ -85,13 +85,21 @@ function formatConversationForAnalysis(conversationHistory) {
  * @returns {boolean}
  */
 export function shouldCheckForOrder(conversationHistory) {
-  // Déclencher l'analyse si la conversation a au moins 6 messages
-  // (3 échanges minimum pour collecter nom, adresse, tel, quantité)
+  // Au moins 6 messages (3 échanges pour collecter nom, adresse, tél)
   if (conversationHistory.length < 6) {
     return false;
   }
 
-  // Analyser à chaque fois qu'il y a un nouveau message
-  // Claude va intelligemment détecter si la commande est complète
-  return true;
+  // Optimisation coût/latence : l'analyse de commande (appel Claude) ne se
+  // déclenche QUE si le dernier message du client contient un indice de
+  // finalisation — un numéro de téléphone (≥ 8 chiffres, info indispensable
+  // à une commande) OU un mot de confirmation. Évite d'analyser le bavardage.
+  const lastUser = [...conversationHistory].reverse().find((m) => m.role === 'user');
+  if (!lastUser || !lastUser.content) return false;
+
+  const text = lastUser.content.toLowerCase();
+  const hasPhone = (text.match(/\d/g) || []).length >= 8;
+  const hasConfirm = /\b(oui|ok|d'accord|daccord|je prends|c'est bon|c'est ça|c'est ca|parfait|je confirme|valide)\b/.test(text);
+
+  return hasPhone || hasConfirm;
 }
