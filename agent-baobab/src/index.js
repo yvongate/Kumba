@@ -89,6 +89,21 @@ app.get('/health', (req, res) => {
   });
 });
 
+/**
+ * Protection des endpoints internes appelés par le dashboard.
+ * ACTIVATION DOUCE : si INTERNAL_API_KEY n'est PAS définie, on laisse tout passer
+ * (comportement actuel, rien ne casse). Dès qu'elle est définie (sur Render ET
+ * envoyée par le dashboard via x-api-key), la clé devient obligatoire.
+ * N'est JAMAIS appliquée à /webhook ni /health (Meta doit y accéder librement).
+ */
+function requireInternalKey(req, res, next) {
+  const expected = process.env.INTERNAL_API_KEY;
+  if (!expected) return next(); // pas configurée → on laisse passer
+  const provided = req.headers['x-api-key'];
+  if (provided && provided === expected) return next();
+  return res.status(401).json({ error: 'Non autorisé' });
+}
+
 // GET /webhook - Vérification webhook Meta
 app.get('/webhook', (req, res) => {
   const result = verifyWebhook(req.query);
@@ -118,7 +133,7 @@ app.post('/webhook', webhookLimiter, async (req, res) => {
 });
 
 // POST /api/send-manual - Envoyer un message manuel (intervention superviseur)
-app.post('/api/send-manual', async (req, res) => {
+app.post('/api/send-manual', requireInternalKey, async (req, res) => {
   try {
     const { phone, message } = req.body;
 
@@ -139,7 +154,7 @@ app.post('/api/send-manual', async (req, res) => {
 });
 
 // POST /api/follow-up - Envoyer une relance à un client
-app.post('/api/follow-up', async (req, res) => {
+app.post('/api/follow-up', requireInternalKey, async (req, res) => {
   try {
     const { phone, conversionId } = req.body;
 
@@ -158,7 +173,7 @@ app.post('/api/follow-up', async (req, res) => {
 });
 
 // POST /api/follow-up/bulk - Envoyer des relances à plusieurs clients
-app.post('/api/follow-up/bulk', async (req, res) => {
+app.post('/api/follow-up/bulk', requireInternalKey, async (req, res) => {
   try {
     const { clients } = req.body;
 
@@ -177,7 +192,7 @@ app.post('/api/follow-up/bulk', async (req, res) => {
 });
 
 // POST /api/relance - Relance texte (ou média par lien) à un client
-app.post('/api/relance', async (req, res) => {
+app.post('/api/relance', requireInternalKey, async (req, res) => {
   try {
     const { phone, type, mediaUrl } = req.body;
 
@@ -198,7 +213,7 @@ app.post('/api/relance', async (req, res) => {
 
 // POST /api/relance/media?phone=&type= - Relance avec fichier uploadé (PDF/vidéo)
 // Le fichier est dans le body brut, son type dans Content-Type, son nom dans x-filename
-app.post('/api/relance/media', express.raw({ type: () => true, limit: '30mb' }), async (req, res) => {
+app.post('/api/relance/media', requireInternalKey, express.raw({ type: () => true, limit: '30mb' }), async (req, res) => {
   try {
     const { phone, type } = req.query;
     const mime = req.headers['content-type'];
@@ -225,7 +240,7 @@ app.post('/api/relance/media', express.raw({ type: () => true, limit: '30mb' }),
 });
 
 // GET /api/relance/history?phone= - Historique des relances par type
-app.get('/api/relance/history', async (req, res) => {
+app.get('/api/relance/history', requireInternalKey, async (req, res) => {
   try {
     const { phone } = req.query;
 

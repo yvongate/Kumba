@@ -22,6 +22,7 @@ export async function POST(request: NextRequest) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'x-api-key': process.env.INTERNAL_API_KEY || '',
         },
         body: JSON.stringify({ clients: body.clients }),
       });
@@ -40,6 +41,7 @@ export async function POST(request: NextRequest) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'x-api-key': process.env.INTERNAL_API_KEY || '',
         },
         body: JSON.stringify({
           phone: body.phone,

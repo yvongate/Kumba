@@ -26,7 +26,11 @@ export async function POST(request: NextRequest) {
       `${BACKEND_URL}/api/relance/media?phone=${encodeURIComponent(phone)}&type=${encodeURIComponent(type)}`,
       {
         method: 'POST',
-        headers: { 'Content-Type': mime, 'x-filename': filename },
+        headers: {
+          'Content-Type': mime,
+          'x-filename': filename,
+          'x-api-key': process.env.INTERNAL_API_KEY || '',
+        },
         body: buf,
       }
     )

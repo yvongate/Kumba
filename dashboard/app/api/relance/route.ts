@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
 
     const res = await fetch(
       `${BACKEND_URL}/api/relance/history?phone=${encodeURIComponent(phone)}`,
-      { cache: 'no-store' }
+      { cache: 'no-store', headers: { 'x-api-key': process.env.INTERNAL_API_KEY || '' } }
     )
 
     if (!res.ok) throw new Error('Erreur backend')
@@ -39,7 +39,10 @@ export async function POST(request: NextRequest) {
 
     const res = await fetch(`${BACKEND_URL}/api/relance`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': process.env.INTERNAL_API_KEY || '',
+      },
       body: JSON.stringify({ phone, type, mediaUrl: mediaUrl || null }),
     })
 
