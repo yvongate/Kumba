@@ -8,8 +8,11 @@ export async function GET(request: NextRequest) {
   try {
     // Filtre actif/inactif (défaut: actifs uniquement)
     const status = request.nextUrl.searchParams.get('status') || 'active'
-    const where: { deliveryStatus: string; isActive?: boolean } = {
-      deliveryStatus: 'delivered'
+    // eventName 'InitiateCheckout' : 1 seule ligne par commande (la livraison crée
+    // aussi un Purchase 'delivered' qu'on ne veut PAS compter en double ici)
+    const where: { deliveryStatus: string; eventName: string; isActive?: boolean } = {
+      deliveryStatus: 'delivered',
+      eventName: 'InitiateCheckout'
     }
     if (status === 'active') where.isActive = true
     else if (status === 'inactive') where.isActive = false
@@ -60,7 +63,16 @@ export async function GET(request: NextRequest) {
       })
     )
 
-    return NextResponse.json(clientsWithConversations)
+    // Dé-doublonnage par client (un client peut avoir plusieurs commandes livrées) :
+    // on garde la plus récente (déjà trié par deliveredAt desc) → 1 ligne par client.
+    const seen = new Set<string>()
+    const uniqueClients = clientsWithConversations.filter((c) => {
+      if (!c.phone || seen.has(c.phone)) return false
+      seen.add(c.phone)
+      return true
+    })
+
+    return NextResponse.json(uniqueClients)
   } catch (error) {
     console.error('Erreur API clients-livres:', error)
     return NextResponse.json(

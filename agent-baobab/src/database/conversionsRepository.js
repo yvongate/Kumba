@@ -66,10 +66,14 @@ export async function saveConversion(eventName, orderData, customerPhone, ctwaCl
   const firstName = nameParts[0] || '';
   const lastName = nameParts.slice(1).join(' ') || '';
 
+  // Numéro CLIENT = son numéro WhatsApp (customerPhone = le "from").
+  // C'est LUI qu'on envoie à Meta (CSV) et qui sert aux jointures (conversations, relances).
+  // Le numéro de LIVRAISON tapé (phone) peut être celui d'un tiers qui réceptionne → deliveryPhone.
+  const clientPhone = customerPhone || phone;
+
   // Timestamp et event ID
   const eventTime = Math.floor(Date.now() / 1000);
-  const phoneForId = phone || customerPhone;
-  const eventId = `${eventName}_${phoneForId}_${eventTime}`;
+  const eventId = `${eventName}_${clientPhone}_${eventTime}`;
 
   // Valeur commande = nombre de packs × prix du pack (products.json)
   const orderValue = packs * PACK_PRICE;
@@ -83,16 +87,16 @@ export async function saveConversion(eventName, orderData, customerPhone, ctwaCl
       eventId,
       eventName,
       eventTime,
-      customerPhoneHash: hashValue(phone || customerPhone),
-      customerPhoneRaw: phone || customerPhone,
+      customerPhoneHash: hashValue(clientPhone),
+      customerPhoneRaw: clientPhone, // numéro WhatsApp du client (pour Meta + conversations)
       firstNameHash: hashValue(firstName),
       lastNameHash: hashValue(lastName),
       city,
       country: 'ci',
-      // Donnees livraison (pour dashboard et relances IA)
+      // Donnees livraison (pour dashboard, livreur)
       customerName: fullName || null,
       deliveryAddress: address || null,
-      deliveryPhone: phone || customerPhone || null,
+      deliveryPhone: phone || customerPhone || null, // numéro de livraison (peut être un tiers)
       orderValue,
       orderQuantity: packs,
       currency: 'XOF',

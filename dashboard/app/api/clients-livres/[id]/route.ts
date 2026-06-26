@@ -24,13 +24,23 @@ export async function PATCH(
       )
     }
 
-    const updated = await prisma.conversion.update({
+    // Récupérer le client de cette ligne, puis appliquer le statut à TOUTES
+    // ses commandes (le statut actif/inactif est par CLIENT, pas par commande)
+    const target = await prisma.conversion.findUnique({
       where: { id },
-      data: { isActive },
-      select: { id: true, isActive: true }
+      select: { customerPhoneRaw: true }
     })
 
-    return NextResponse.json({ success: true, ...updated })
+    if (target?.customerPhoneRaw) {
+      await prisma.conversion.updateMany({
+        where: { customerPhoneRaw: target.customerPhoneRaw },
+        data: { isActive }
+      })
+    } else {
+      await prisma.conversion.update({ where: { id }, data: { isActive } })
+    }
+
+    return NextResponse.json({ success: true, id, isActive })
   } catch (error) {
     console.error('Erreur PATCH clients-livres:', error)
     return NextResponse.json({ error: 'Erreur serveur' }, { status: 500 })
