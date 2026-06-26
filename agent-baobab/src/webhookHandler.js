@@ -3,7 +3,7 @@ import { sendWhatsAppMessage, sendWhatsAppImage, markAsRead } from './whatsappCl
 import { detectOrder, shouldCheckForOrder } from './orderDetector.js';
 import { forwardOrderToYvon } from './orderForwarder.js';
 import { registerPendingOrder } from './purchaseTracker.js';
-import { saveInitiateCheckout } from './database/conversionsRepository.js';
+import { saveInitiateCheckout, hasRecentPendingOrder } from './database/conversionsRepository.js';
 import { saveMessage, getConversationHistory as getConversationFromDB, isAiEnabled } from './database/conversationsRepository.js';
 import { LRUCache } from 'lru-cache';
 
@@ -16,6 +16,9 @@ const conversationsCache = new LRUCache({
 
 // Cache pour mémoriser les clients qui ont déjà passé commande (éviter détections multiples)
 const ordersDetectedCache = new Set();
+
+// Anti-doublon : mémorise les message.id déjà traités (Meta peut renvoyer le même webhook)
+const processedMessages = new LRUCache({ max: 2000, ttl: 1000 * 60 * 60 }); // 1h
 
 // Mapping des tags d'images vers les fichiers
 const IMAGE_MAP = {
@@ -185,6 +188,13 @@ export async function handleIncomingMessage(body) {
 
     console.log(`📩 Message reçu de ${maskPhone(from)}`);
 
+    // Anti-doublon : ignorer un webhook dupliqué (même message.id)
+    if (processedMessages.has(messageId)) {
+      console.log('⏭️  Doublon de webhook ignoré (message déjà traité)');
+      return;
+    }
+    processedMessages.set(messageId, true);
+
     // Marquer comme lu
     await markAsRead(messageId);
 
@@ -257,30 +267,37 @@ export async function handleIncomingMessage(body) {
       if (isComplete && orderData) {
         console.log('📦 COMMANDE DÉTECTÉE !');
 
-        // Marquer ce client comme ayant déjà une commande détectée
-        ordersDetectedCache.add(from);
+        // Dé-dup fiable (survit au redémarrage) : si une commande récente non livrée
+        // existe déjà pour ce numéro, on évite le doublon.
+        const dejaEnregistree = await hasRecentPendingOrder(from);
 
-        // Transférer sur Telegram (modifications autorisées)
-        await forwardOrderToYvon(orderData, from);
+        if (dejaEnregistree) {
+          ordersDetectedCache.add(from);
+          console.log('⏭️  Commande récente déjà en base, on évite le doublon');
+        } else {
+          // 1. SAUVEGARDER EN DB D'ABORD (action critique, ne doit jamais être bloquée)
+          let savedConversion = null;
+          try {
+            savedConversion = await saveInitiateCheckout(orderData, from, null);
+            ordersDetectedCache.add(from); // marquer SEULEMENT après une sauvegarde réussie
+            registerPendingOrder(from, orderData, null);
+            console.log(`💾 Conversion sauvegardée en DB (ID: ${savedConversion.id})`);
+          } catch (dbError) {
+            // On ne marque pas le cache → la détection pourra réessayer au prochain message
+            console.error('❌ Erreur sauvegarde commande (réessai au prochain message):', dbError.message);
+          }
 
-        // TODO: Extraire ctwa_clid du webhook WhatsApp si disponible (Click-to-WhatsApp Ads)
-        const ctwaClid = null;
-
-        // 1. TOUJOURS sauvegarder en base de données (pour export CSV Offline Conversions)
-        let savedConversion = null;
-        try {
-          savedConversion = await saveInitiateCheckout(orderData, from, ctwaClid);
-          console.log(`💾 Conversion sauvegardee en DB (ID: ${savedConversion.id})`);
-        } catch (dbError) {
-          console.error('⚠️ Erreur sauvegarde DB (non-bloquant):', dbError.message);
+          // 2. Notifier Telegram en NON-BLOQUANT : une panne Telegram ne doit pas
+          //    perdre la commande (déjà sauvegardée en base à ce stade).
+          if (savedConversion) {
+            try {
+              await forwardOrderToYvon(orderData, from);
+            } catch (tgError) {
+              console.error('⚠️ Notif Telegram échouée (commande bien enregistrée en base):', tgError.message);
+            }
+            console.log('🎉 Commande traitée avec succès');
+          }
         }
-
-        console.log('📋 Commande sauvegardee - Export CSV via dashboard');
-
-        // 3. Enregistrer pour suivi Purchase apres livraison
-        registerPendingOrder(from, orderData, ctwaClid);
-
-        console.log('🎉 Commande traitée avec succès');
       } else {
         console.log('⏭️  Pas de commande complète détectée');
       }

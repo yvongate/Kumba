@@ -119,6 +119,29 @@ export async function saveInitiateCheckout(orderData, customerPhone, ctwaClid = 
 }
 
 /**
+ * Vérifier s'il existe déjà une commande récente NON livrée pour ce numéro.
+ * Sert de dé-duplication fiable (survit au redémarrage du serveur, contrairement
+ * à un cache mémoire) : évite de créer un doublon si la commande a déjà été détectée.
+ * @param {string} customerPhone - Numéro du client (format raw)
+ * @returns {Promise<boolean>}
+ */
+export async function hasRecentPendingOrder(customerPhone) {
+  const since = new Date();
+  since.setDate(since.getDate() - 14); // fenêtre de 14 jours
+
+  const existing = await prisma.conversion.findFirst({
+    where: {
+      customerPhoneRaw: customerPhone,
+      eventName: 'InitiateCheckout',
+      deliveryStatus: 'pending',
+      createdAt: { gte: since },
+    },
+  });
+
+  return !!existing;
+}
+
+/**
  * Sauvegarder un evenement Purchase
  * @param {object} orderData - Donnees de la commande
  * @param {string} customerPhone - Numero du client
