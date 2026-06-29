@@ -1,5 +1,6 @@
 import { sendMessageToClaude } from './claudeClient.js';
-import { sendWhatsAppMessage, sendWhatsAppImage, markAsRead } from './whatsappClient.js';
+import { sendWhatsAppMessage, sendWhatsAppImage, sendWhatsAppVideo, markAsRead } from './whatsappClient.js';
+import { getAngleVideos } from './config/testimonialVideos.js';
 import { detectOrder, shouldCheckForOrder } from './orderDetector.js';
 import { forwardOrderToYvon } from './orderForwarder.js';
 import { registerPendingOrder } from './purchaseTracker.js';
@@ -40,51 +41,59 @@ function getImageUrl(imageName) {
 }
 
 /**
- * Envoyer une réponse avec potentiellement des images
- * Détecte les tags [IMAGE:1A], [IMAGE:2A], [IMAGE:3A] et envoie les images correspondantes
+ * Envoyer une réponse avec médias éventuels.
+ * Détecte :
+ *  - [IMAGE:1A] / [IMAGE:2A] / [IMAGE:3A] → images marketing
+ *  - [TEMOIGNAGES:<angle>] → les vidéos de témoignages de l'angle (ex: digestion)
+ * Le TEXTE part d'abord (avec l'intro écrite par Kumba), puis les médias.
  * @param {string} to - Numéro du destinataire
- * @param {string} response - Réponse de Claude (peut contenir des tags d'images)
+ * @param {string} response - Réponse de Claude (peut contenir des tags)
  */
-async function sendResponseWithImages(to, response) {
-  // Regex pour détecter les tags d'images
-  const imageTagRegex = /\[IMAGE:(\w+)\]/g;
+async function sendResponseWithMedia(to, response) {
+  const imageMatches = [...response.matchAll(/\[IMAGE:(\w+)\]/g)];
+  const videoMatches = [...response.matchAll(/\[TEMOIGNAGES:(\w+)\]/gi)];
 
-  // Trouver tous les tags d'images
-  const matches = [...response.matchAll(imageTagRegex)];
+  // Retirer tous les tags du texte
+  let text = response;
+  for (const m of imageMatches) text = text.replace(m[0], '');
+  for (const m of videoMatches) text = text.replace(m[0], '');
+  text = text.replace(/\n{3,}/g, '\n\n').trim();
 
-  if (matches.length === 0) {
-    // Pas d'image, envoyer le texte normalement
-    await sendWhatsAppMessage(to, response);
-    return;
+  // 1. Envoyer le texte d'abord (contient l'intro "voici des témoignages")
+  if (text.length > 0) {
+    await sendWhatsAppMessage(to, text);
   }
 
-  // Séparer le texte et les images
-  let remainingText = response;
-
-  for (const match of matches) {
-    const fullTag = match[0]; // [IMAGE:1A]
-    const imageKey = match[1]; // 1A
-
-    // Retirer le tag du texte
-    remainingText = remainingText.replace(fullTag, '').trim();
-
-    // Vérifier si l'image existe dans notre mapping
-    if (IMAGE_MAP[imageKey]) {
-      const imageUrl = getImageUrl(IMAGE_MAP[imageKey]);
+  // 2. Images marketing
+  for (const m of imageMatches) {
+    const key = m[1];
+    if (IMAGE_MAP[key]) {
       try {
-        await sendWhatsAppImage(to, imageUrl);
-        console.log(`🖼️ Image ${imageKey} envoyée`);
+        await sendWhatsAppImage(to, getImageUrl(IMAGE_MAP[key]));
+        console.log(`🖼️ Image ${key} envoyée`);
       } catch (imgError) {
-        console.error(`⚠️ Erreur envoi image ${imageKey}:`, imgError.message);
+        console.error(`⚠️ Erreur envoi image ${key}:`, imgError.message);
       }
     }
   }
 
-  // Envoyer le texte restant (sans les tags)
-  if (remainingText.length > 0) {
-    // Nettoyer les espaces/retours à la ligne en trop
-    remainingText = remainingText.replace(/\n{3,}/g, '\n\n').trim();
-    await sendWhatsAppMessage(to, remainingText);
+  // 3. Vidéos de témoignages (par angle)
+  for (const m of videoMatches) {
+    const angle = m[1].toLowerCase();
+    const videoIds = getAngleVideos(angle);
+    if (videoIds.length === 0) {
+      console.warn(`⚠️ Aucune vidéo de témoignage configurée pour l'angle "${angle}"`);
+      continue;
+    }
+    for (const id of videoIds) {
+      try {
+        await sendWhatsAppVideo(to, { id });
+        await sleep(800); // petit délai entre vidéos
+      } catch (vidError) {
+        console.error(`⚠️ Erreur envoi vidéo témoignage (${angle}):`, vidError.message);
+      }
+    }
+    console.log(`🎥 ${videoIds.length} témoignage(s) "${angle}" envoyé(s)`);
   }
 }
 
@@ -252,7 +261,7 @@ export async function handleIncomingMessage(body) {
     await sleep(delay);
 
     // Envoyer la réponse sur WhatsApp (avec images si détectées)
-    await sendResponseWithImages(from, claudeResponse.response);
+    await sendResponseWithMedia(from, claudeResponse.response);
 
     console.log(`✅ Réponse envoyée à ${maskPhone(from)}`);
     console.log(`📊 Tokens utilisés: ${claudeResponse.usage.inputTokens} in / ${claudeResponse.usage.outputTokens} out`);
