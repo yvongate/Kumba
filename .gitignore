@@ -58,6 +58,9 @@ prisma/dev.db-journal
 exports/
 **/exports/
 
+# Datasets scrapes Facebook (commentaires publics, volumineux - local uniquement)
+data/dataset_facebook-comments-scraper_*.json
+
 # Vercel
 .vercel
 
