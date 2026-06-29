@@ -210,6 +210,12 @@ function DashboardContent() {
             </div>
             <div className="flex flex-wrap gap-1 md:gap-2">
               <a
+                href="/vue-ensemble"
+                className="px-2 md:px-3 py-1 bg-gray-800 text-white text-xs md:text-sm rounded hover:bg-gray-900"
+              >
+                📊 Stats
+              </a>
+              <a
                 href="/commandes"
                 className="px-2 md:px-3 py-1 bg-green-600 text-white text-xs md:text-sm rounded hover:bg-green-700"
               >
