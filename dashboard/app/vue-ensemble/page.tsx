@@ -177,16 +177,16 @@ function RecentActivity({ recent }: { recent: StatsData['recent'] }) {
       ) : (
         <ul className="divide-y divide-gray-100">
           {recent.map((e, i) => (
-            <li key={i} className="py-2 flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2">
-                <span>{e.kind === 'delivered' ? '✅' : '🛒'}</span>
-                <span className="text-gray-700">
+            <li key={i} className="py-2 flex items-center justify-between gap-2 text-sm">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="shrink-0">{e.kind === 'delivered' ? '✅' : '🛒'}</span>
+                <span className="text-gray-700 truncate">
                   <b>{e.name}</b> — {e.kind === 'delivered' ? 'livrée' : 'a commandé'}
                 </span>
               </div>
-              <div className="flex items-center gap-3">
-                <span className="text-gray-600">{fmtMoney(e.value)}</span>
-                <span className="text-xs text-gray-400">{fmtAgo(e.at)}</span>
+              <div className="flex items-center gap-3 shrink-0">
+                <span className="text-gray-600 whitespace-nowrap">{fmtMoney(e.value)}</span>
+                <span className="text-xs text-gray-400 whitespace-nowrap">{fmtAgo(e.at)}</span>
               </div>
             </li>
           ))}
