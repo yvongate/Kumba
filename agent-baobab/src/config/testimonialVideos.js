@@ -1,7 +1,8 @@
 /**
- * Vidéos de témoignages par ANGLE de vente.
- * Chaque angle pointe vers une liste de media IDs WhatsApp (vidéos uploadées).
- * Remplir avec : node scripts/upload-testimonials.js <angle> <fichier1> <fichier2> ...
+ * Vidéos de témoignages ciblées.
+ * Chaque clé = un témoignage avec une "identité" (à quel profil de client il parle).
+ * Kumba envoie le BON témoignage selon la situation du client (pas tout d'un coup).
+ * Remplir les `id` avec : node scripts/upload-testimonials.js <cle>=<fichier> ...
  */
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -11,12 +12,12 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const data = JSON.parse(readFileSync(join(__dirname, 'testimonialVideos.json'), 'utf-8'));
 
 /**
- * Récupérer les IDs vidéo d'un angle (tableau vide si angle inconnu/non rempli)
- * @param {string} angle
- * @returns {string[]}
+ * Récupérer un témoignage par sa clé (null si inconnu).
+ * @param {string} key
+ * @returns {{id:string, angle:string, desc:string}|null}
  */
-export function getAngleVideos(angle) {
-  return data[(angle || '').toLowerCase().trim()] || [];
+export function getTestimonial(key) {
+  return data[(key || '').toLowerCase().trim()] || null;
 }
 
 export default data;

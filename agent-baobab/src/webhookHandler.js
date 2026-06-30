@@ -1,6 +1,6 @@
 import { sendMessageToClaude } from './claudeClient.js';
 import { sendWhatsAppMessage, sendWhatsAppImage, sendWhatsAppVideo, markAsRead } from './whatsappClient.js';
-import { getAngleVideos } from './config/testimonialVideos.js';
+import { getTestimonial } from './config/testimonialVideos.js';
 import { detectOrder, shouldCheckForOrder } from './orderDetector.js';
 import { forwardOrderToYvon } from './orderForwarder.js';
 import { registerPendingOrder } from './purchaseTracker.js';
@@ -44,14 +44,14 @@ function getImageUrl(imageName) {
  * Envoyer une réponse avec médias éventuels.
  * Détecte :
  *  - [IMAGE:1A] / [IMAGE:2A] / [IMAGE:3A] → images marketing
- *  - [TEMOIGNAGES:<angle>] → les vidéos de témoignages de l'angle (ex: digestion)
+ *  - [TEMOIGNAGE:<cle>] → UN témoignage ciblé (ex: honte_social, emotion...)
  * Le TEXTE part d'abord (avec l'intro écrite par Kumba), puis les médias.
  * @param {string} to - Numéro du destinataire
  * @param {string} response - Réponse de Claude (peut contenir des tags)
  */
 async function sendResponseWithMedia(to, response) {
   const imageMatches = [...response.matchAll(/\[IMAGE:(\w+)\]/g)];
-  const videoMatches = [...response.matchAll(/\[TEMOIGNAGES:(\w+)\]/gi)];
+  const videoMatches = [...response.matchAll(/\[TEMOIGNAGE:(\w+)\]/gi)];
 
   // Retirer tous les tags du texte
   let text = response;
@@ -77,23 +77,25 @@ async function sendResponseWithMedia(to, response) {
     }
   }
 
-  // 3. Vidéos de témoignages (par angle)
+  // 3. Témoignage ciblé : drip UNE seule vidéo par message (garde-fou anti-spam).
+  // Si Kumba place plusieurs tags par erreur, on n'envoie que le premier valide.
+  if (videoMatches.length > 1) {
+    console.warn(`⚠️ ${videoMatches.length} tags témoignage dans un seul message — un seul sera envoyé`);
+  }
   for (const m of videoMatches) {
-    const angle = m[1].toLowerCase();
-    const videoIds = getAngleVideos(angle);
-    if (videoIds.length === 0) {
-      console.warn(`⚠️ Aucune vidéo de témoignage configurée pour l'angle "${angle}"`);
+    const key = m[1].toLowerCase();
+    const t = getTestimonial(key);
+    if (!t || !t.id) {
+      console.warn(`⚠️ Témoignage "${key}" inconnu ou non configuré (id vide)`);
       continue;
     }
-    for (const id of videoIds) {
-      try {
-        await sendWhatsAppVideo(to, { id });
-        await sleep(800); // petit délai entre vidéos
-      } catch (vidError) {
-        console.error(`⚠️ Erreur envoi vidéo témoignage (${angle}):`, vidError.message);
-      }
+    try {
+      await sendWhatsAppVideo(to, { id: t.id });
+      console.log(`🎥 Témoignage "${key}" envoyé`);
+    } catch (vidError) {
+      console.error(`⚠️ Erreur envoi témoignage "${key}":`, vidError.message);
     }
-    console.log(`🎥 ${videoIds.length} témoignage(s) "${angle}" envoyé(s)`);
+    break; // une seule vidéo par message, point.
   }
 }
 

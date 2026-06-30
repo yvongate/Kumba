@@ -1,3 +1,27 @@
 {
-  "digestion": []
+  "honte_social": {
+    "id": "960226373686778",
+    "angle": "digestion",
+    "desc": "Homme gene par son ventre devant les gens (collegues, femme). Resultats en 2 semaines a 1 mois. Pour un client qui a honte / se sent juge en public."
+  },
+  "emotion": {
+    "id": "887354444421949",
+    "angle": "digestion",
+    "desc": "Femme agee, emotion et foi. Avait perdu espoir, s'est sentie accompagnee et pas abandonnee. Pour un client decourage, emotif, qui a deja ete decu."
+  },
+  "progressif": {
+    "id": "1025367287097046",
+    "angle": "digestion",
+    "desc": "Femme, bilan progressif sur 2 mois (gaz, puis transit, puis legerete). Pour un client sceptique ou impatient qui veut des preuves dans le temps."
+  },
+  "liberte": {
+    "id": "2223648018389688",
+    "angle": "digestion",
+    "desc": "Personne active : mange et retourne travailler, ressort, profite. Pour un client dont la digestion gache la vie sociale ou la productivite."
+  },
+  "autorite": {
+    "id": "2977773525893881",
+    "angle": "digestion",
+    "desc": "Conseiller credible qui recommande et accompagne personnellement. Pour un client qui veut une caution / 'qui le recommande ?'. (Attention: ton expert.)"
+  }
 }

@@ -61,6 +61,14 @@ exports/
 # Datasets scrapes Facebook (commentaires publics, volumineux - local uniquement)
 data/dataset_facebook-comments-scraper_*.json
 
+# Videos temoignages (lourdes, uploadees vers WhatsApp - jamais dans git)
+*.mp4
+*.MP4
+*.mov
+*.MOV
+videos-compressees/
+script.txt
+
 # Vercel
 .vercel
 
