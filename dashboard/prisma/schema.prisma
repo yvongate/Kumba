@@ -59,6 +59,8 @@ model Conversion {
   @@index([customerPhoneRaw])
   @@index([followUpSentAt])
   @@index([deliveryStatus])
+  @@index([deliveredAt])
+  @@index([createdAt])
 }
 
 // Table des conversations WhatsApp

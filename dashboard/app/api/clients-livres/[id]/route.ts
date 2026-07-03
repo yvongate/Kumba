@@ -31,7 +31,11 @@ export async function PATCH(
       select: { customerPhoneRaw: true }
     })
 
-    if (target?.customerPhoneRaw) {
+    if (!target) {
+      return NextResponse.json({ error: 'Client introuvable' }, { status: 404 })
+    }
+
+    if (target.customerPhoneRaw) {
       await prisma.conversion.updateMany({
         where: { customerPhoneRaw: target.customerPhoneRaw },
         data: { isActive }

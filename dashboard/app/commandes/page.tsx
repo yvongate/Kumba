@@ -45,6 +45,11 @@ export default function CommandesPage() {
   async function fetchCommandes() {
     try {
       const res = await fetch('/api/commandes', { cache: 'no-store' })
+      // Session expirée → retour au login
+      if (res.status === 401) {
+        window.location.href = '/login'
+        return
+      }
       const data = await res.json()
       setCommandes(Array.isArray(data.commandes) ? data.commandes : [])
       if (data.stats) setStats(data.stats)
@@ -73,7 +78,7 @@ export default function CommandesPage() {
       return
     }
 
-    setConfirming({ ...confirming, [commandeId]: true })
+    setConfirming(prev => ({ ...prev, [commandeId]: true }))
 
     try {
       const res = await fetch(`/api/commandes/${commandeId}/confirm-purchase`, {
@@ -93,7 +98,7 @@ export default function CommandesPage() {
       console.error('Erreur confirmation Purchase:', error)
       alert(`Erreur: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
     } finally {
-      setConfirming({ ...confirming, [commandeId]: false })
+      setConfirming(prev => ({ ...prev, [commandeId]: false }))
     }
   }
 
@@ -102,7 +107,7 @@ export default function CommandesPage() {
       return
     }
 
-    setDeleting({ ...deleting, [commandeId]: true })
+    setDeleting(prev => ({ ...prev, [commandeId]: true }))
 
     try {
       const res = await fetch(`/api/commandes/${commandeId}`, {
@@ -122,7 +127,7 @@ export default function CommandesPage() {
       console.error('Erreur suppression:', error)
       alert(`Erreur: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
     } finally {
-      setDeleting({ ...deleting, [commandeId]: false })
+      setDeleting(prev => ({ ...prev, [commandeId]: false }))
     }
   }
 
@@ -137,7 +142,8 @@ export default function CommandesPage() {
       const url = all
         ? '/api/commandes/export-csv?all=true'
         : '/api/commandes/export-csv'
-      const res = await fetch(url, { cache: 'no-store' })
+      // POST : l'export marque les lignes comme exportées (mutation, pas une lecture)
+      const res = await fetch(url, { method: 'POST', cache: 'no-store' })
 
       if (!res.ok) {
         const error = await res.json()

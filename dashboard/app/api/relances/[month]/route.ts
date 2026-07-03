@@ -29,9 +29,10 @@ export async function GET(
       );
     }
 
-    // Calculer les dates de début et fin du mois
-    const startDate = new Date(year, monthNum - 1, 1);
-    const endDate = new Date(year, monthNum, 1);
+    // Calculer les dates de début et fin du mois en UTC (les timestamps
+    // Prisma sont en UTC ; des bornes locales décaleraient les bordures de mois)
+    const startDate = new Date(Date.UTC(year, monthNum - 1, 1));
+    const endDate = new Date(Date.UTC(year, monthNum, 1));
 
     // Récupérer les purchases du mois
     const purchases = await prisma.conversion.findMany({

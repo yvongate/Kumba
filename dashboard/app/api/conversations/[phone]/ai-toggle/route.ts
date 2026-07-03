@@ -14,7 +14,12 @@ export async function GET(
   { params }: { params: { phone: string } }
 ) {
   try {
-    const phone = decodeURIComponent(params.phone)
+    let phone: string
+    try {
+      phone = decodeURIComponent(params.phone)
+    } catch {
+      return NextResponse.json({ error: 'Paramètre phone invalide' }, { status: 400 })
+    }
 
     const settings = await prisma.conversationSettings.findUnique({
       where: { customerPhone: phone },
@@ -38,7 +43,12 @@ export async function POST(
   { params }: { params: { phone: string } }
 ) {
   try {
-    const phone = decodeURIComponent(params.phone)
+    let phone: string
+    try {
+      phone = decodeURIComponent(params.phone)
+    } catch {
+      return NextResponse.json({ error: 'Paramètre phone invalide' }, { status: 400 })
+    }
     const body = await request.json()
     const { aiEnabled } = body
 

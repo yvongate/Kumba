@@ -25,8 +25,14 @@ export default function RelancesPage() {
   async function fetchMonths() {
     try {
       const res = await fetch('/api/relances', { cache: 'no-store' })
+      // Session expirée → retour au login
+      if (res.status === 401) {
+        window.location.href = '/login'
+        return
+      }
       const data = await res.json()
-      setMonths(data)
+      // Garde : une 500 renvoie {error} → .reduce()/.map() planteraient la page
+      setMonths(Array.isArray(data) ? data : [])
       setLoading(false)
     } catch (error) {
       console.error('Erreur chargement mois:', error)

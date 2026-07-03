@@ -47,51 +47,72 @@ export async function POST(
       )
     }
 
-    // Marquer la commande comme livree dans la DB
-    const updatedCheckout = await prisma.conversion.update({
-      where: { id: conversionId },
-      data: {
-        deliveryStatus: 'delivered',
-        deliveredAt: new Date(),
-      },
-    })
-
-    // Creer l'evenement Purchase avec les memes donnees
+    // Transaction + garde ATOMIQUE : deux clics concurrents passaient tous deux
+    // le test ci-dessus et creaient DEUX Purchase (revenu compte double).
+    // updateMany conditionne sur "pas encore livre" : un seul des deux gagne.
     const eventTime = Math.floor(Date.now() / 1000)
     const eventId = `Purchase_${initiateCheckout.customerPhoneRaw}_${eventTime}`
 
-    const purchase = await prisma.conversion.create({
-      data: {
-        eventId,
-        eventName: 'Purchase',
-        eventTime,
-        customerPhoneHash: initiateCheckout.customerPhoneHash,
-        customerPhoneRaw: initiateCheckout.customerPhoneRaw,
-        firstNameHash: initiateCheckout.firstNameHash,
-        lastNameHash: initiateCheckout.lastNameHash,
-        city: initiateCheckout.city,
-        country: initiateCheckout.country,
-        customerName: initiateCheckout.customerName,
-        deliveryAddress: initiateCheckout.deliveryAddress,
-        deliveryPhone: initiateCheckout.deliveryPhone,
-        orderValue: initiateCheckout.orderValue,
-        orderQuantity: initiateCheckout.orderQuantity,
-        currency: initiateCheckout.currency,
-        productName: initiateCheckout.productName,
-        contentType: initiateCheckout.contentType,
-        contentId: initiateCheckout.contentId,
-        ctwaClid: initiateCheckout.ctwaClid,
-        deliveryStatus: 'delivered',
-        deliveredAt: new Date(),
-      },
+    const result = await prisma.$transaction(async (tx) => {
+      const flipped = await tx.conversion.updateMany({
+        where: { id: conversionId, deliveryStatus: { not: 'delivered' } },
+        data: {
+          deliveryStatus: 'delivered',
+          deliveredAt: new Date(),
+        },
+      })
+
+      // Une autre requete a deja livre cette commande → ne pas creer de doublon
+      if (flipped.count === 0) {
+        return null
+      }
+
+      const purchase = await tx.conversion.create({
+        data: {
+          eventId,
+          eventName: 'Purchase',
+          eventTime,
+          customerPhoneHash: initiateCheckout.customerPhoneHash,
+          customerPhoneRaw: initiateCheckout.customerPhoneRaw,
+          firstNameHash: initiateCheckout.firstNameHash,
+          lastNameHash: initiateCheckout.lastNameHash,
+          city: initiateCheckout.city,
+          country: initiateCheckout.country,
+          customerName: initiateCheckout.customerName,
+          deliveryAddress: initiateCheckout.deliveryAddress,
+          deliveryPhone: initiateCheckout.deliveryPhone,
+          orderValue: initiateCheckout.orderValue,
+          orderQuantity: initiateCheckout.orderQuantity,
+          currency: initiateCheckout.currency,
+          productName: initiateCheckout.productName,
+          contentType: initiateCheckout.contentType,
+          contentId: initiateCheckout.contentId,
+          ctwaClid: initiateCheckout.ctwaClid,
+          deliveryStatus: 'delivered',
+          deliveredAt: new Date(),
+        },
+      })
+
+      const updatedCheckout = await tx.conversion.findUnique({
+        where: { id: conversionId },
+      })
+
+      return { purchase, updatedCheckout }
     })
+
+    if (!result) {
+      return NextResponse.json(
+        { error: 'Cette commande a deja ete marquee comme livree' },
+        { status: 400 }
+      )
+    }
 
     // Le Purchase sera exporté via CSV (upload manuel sur Facebook)
 
     return NextResponse.json({
       success: true,
-      purchase,
-      initiateCheckout: updatedCheckout,
+      purchase: result.purchase,
+      initiateCheckout: result.updatedCheckout,
     })
   } catch (error) {
     console.error('Erreur confirmation Purchase:', error)

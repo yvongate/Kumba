@@ -1,12 +1,15 @@
 import { jwtVerify } from 'jose'
 import { cookies } from 'next/headers'
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'kumba-dashboard-secret-key-change-in-production-2025'
-)
+// SÉCURITÉ : aucun secret de repli codé en dur (fail-secure si JWT_SECRET manque)
+const JWT_SECRET = process.env.JWT_SECRET
+  ? new TextEncoder().encode(process.env.JWT_SECRET)
+  : null
 
 export async function verifyAuth(): Promise<boolean> {
   try {
+    if (!JWT_SECRET) return false
+
     const cookieStore = await cookies()
     const token = cookieStore.get('auth-token')
 
@@ -25,6 +28,8 @@ export async function verifyAuth(): Promise<boolean> {
 
 export async function getAuthUser(): Promise<{ email: string; role: string } | null> {
   try {
+    if (!JWT_SECRET) return null
+
     const cookieStore = await cookies()
     const token = cookieStore.get('auth-token')
 

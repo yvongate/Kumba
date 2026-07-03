@@ -204,10 +204,18 @@ export default function VueEnsemble() {
   const fetchStats = useCallback(async () => {
     try {
       const res = await fetch(`/api/stats?period=${period}`, { cache: 'no-store' })
+      // Session expirée → retour au login
+      if (res.status === 401) {
+        window.location.href = '/login'
+        return
+      }
       const json = await res.json()
-      setData(json)
+      // Garde de forme : une 500 renvoie {error} (truthy) → data.kpis.x planterait
+      // le rendu et le fallback "Erreur de chargement" ne s'afficherait jamais
+      setData(res.ok && json?.kpis ? json : null)
     } catch (e) {
       console.error('Erreur chargement stats:', e)
+      setData(null)
     } finally {
       setLoading(false)
     }

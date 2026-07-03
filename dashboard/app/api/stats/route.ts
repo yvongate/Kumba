@@ -25,9 +25,16 @@ export async function GET(request: NextRequest) {
     const since = periodDays ? new Date(now.getTime() - periodDays * DAY_MS) : null
     const prevSince = periodDays ? new Date(now.getTime() - 2 * periodDays * DAY_MS) : null
 
-    // 1) Toutes les commandes (1 ligne par commande = InitiateCheckout)
+    // 1) Commandes de la fenêtre analysée (1 ligne par commande = InitiateCheckout).
+    // Borné par la période (courante + précédente) pour ne pas charger toute la
+    // table à chaque refresh ; « Tout » reste volontairement non borné.
     const orders = await prisma.conversion.findMany({
-      where: { eventName: 'InitiateCheckout' },
+      where: {
+        eventName: 'InitiateCheckout',
+        ...(prevSince
+          ? { OR: [{ createdAt: { gte: prevSince } }, { deliveredAt: { gte: prevSince } }] }
+          : {}),
+      },
       select: {
         orderValue: true,
         orderQuantity: true,
@@ -76,12 +83,19 @@ export async function GET(request: NextRequest) {
     const conversationsCur = convCurRows.length
     const conversationsPrev = convPrevRows.length
 
-    // 3) Clients actifs (état courant, toutes périodes confondues)
-    const activePhones = new Set(
-      orders
-        .filter((o) => o.deliveryStatus === 'delivered' && o.isActive && o.customerPhoneRaw)
-        .map((o) => o.customerPhoneRaw)
-    )
+    // 3) Clients actifs (état courant, toutes périodes confondues) — requête
+    // dédiée car `orders` est désormais borné à la fenêtre analysée
+    const activeRows = await prisma.conversion.findMany({
+      where: {
+        eventName: 'InitiateCheckout',
+        deliveryStatus: 'delivered',
+        isActive: true,
+        customerPhoneRaw: { not: null },
+      },
+      select: { customerPhoneRaw: true },
+      distinct: ['customerPhoneRaw'],
+    })
+    const activePhones = new Set(activeRows.map((r) => r.customerPhoneRaw))
 
     const convRateCur = conversationsCur > 0 ? (ordersCur.length / conversationsCur) * 100 : 0
     const convRatePrev = conversationsPrev > 0 ? (ordersPrev.length / conversationsPrev) * 100 : 0

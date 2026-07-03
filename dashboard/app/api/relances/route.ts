@@ -37,9 +37,10 @@ export async function GET() {
     }>();
 
     for (const purchase of purchases) {
+      // Getters UTC : cohérent avec les bornes UTC de /api/relances/[month]
       const date = new Date(purchase.createdAt);
-      const year = date.getFullYear();
-      const monthNum = date.getMonth() + 1;
+      const year = date.getUTCFullYear();
+      const monthNum = date.getUTCMonth() + 1;
       const key = `${year}-${monthNum.toString().padStart(2, '0')}`;
 
       const monthNames = [

@@ -11,7 +11,12 @@ export async function POST(
 ) {
   try {
     const { phone } = await params
-    const decodedPhone = decodeURIComponent(phone)
+    let decodedPhone: string
+    try {
+      decodedPhone = decodeURIComponent(phone)
+    } catch {
+      return NextResponse.json({ error: 'Paramètre phone invalide' }, { status: 400 })
+    }
     const { message } = await request.json()
 
     if (!message || message.trim() === '') {

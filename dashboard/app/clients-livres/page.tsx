@@ -61,6 +61,11 @@ export default function ClientsLivresPage() {
   async function fetchClients() {
     try {
       const res = await fetch(`/api/clients-livres?status=${filter}`, { cache: 'no-store' })
+      // Session expirée → retour au login
+      if (res.status === 401) {
+        window.location.href = '/login'
+        return
+      }
       const data = await res.json()
       setClients(Array.isArray(data) ? data : [])
     } catch (error) {

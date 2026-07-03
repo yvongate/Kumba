@@ -57,16 +57,31 @@ function formatEventTime(unixTimestamp: number): string {
   return new Date(unixTimestamp * 1000).toISOString()
 }
 
-export async function GET(request: NextRequest) {
+// POST (et non GET) : l'export MODIFIE l'etat (marque exportedAt) — un GET
+// n'est pas idempotent (prefetch/retry marqueraient des lignes exportees).
+export async function POST(request: NextRequest) {
   try {
     // ?all=true -> ré-exporter TOUTES les commandes (même déjà exportées)
     const exportAll = request.nextUrl.searchParams.get('all') === 'true'
 
-    const conversions = await prisma.conversion.findMany({
-      where: exportAll ? {} : { exportedAt: null },
-      orderBy: {
-        createdAt: 'asc',
-      },
+    // Transaction : selection + marquage atomiques. Deux exports concurrents
+    // recuperaient les MEMES lignes (double upload Meta) sans cette garde.
+    const conversions = await prisma.$transaction(async (tx) => {
+      const rows = await tx.conversion.findMany({
+        where: exportAll ? {} : { exportedAt: null },
+        orderBy: {
+          createdAt: 'asc',
+        },
+      })
+
+      if (rows.length > 0) {
+        await tx.conversion.updateMany({
+          where: { id: { in: rows.map((c) => c.id) } },
+          data: { exportedAt: new Date() },
+        })
+      }
+
+      return rows
     })
 
     if (conversions.length === 0) {
@@ -107,12 +122,7 @@ export async function GET(request: NextRequest) {
 
     const csv = [headers, ...rows].join('\n')
 
-    // Marquer comme exportees
-    const ids = conversions.map((c) => c.id)
-    await prisma.conversion.updateMany({
-      where: { id: { in: ids } },
-      data: { exportedAt: new Date() },
-    })
+    // (deja marquees comme exportees dans la transaction ci-dessus)
 
     // Retourner le CSV en fichier telechargeagle
     const date = new Date().toISOString().split('T')[0]

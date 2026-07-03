@@ -50,8 +50,15 @@ export default function MonthClientsPage() {
   async function fetchClients() {
     try {
       const res = await fetch(`/api/relances/${month}`, { cache: 'no-store' })
+      // Session expirée → retour au login
+      if (res.status === 401) {
+        window.location.href = '/login'
+        return
+      }
       const result = await res.json()
-      setData(result)
+      // Garde de forme : un mois invalide (400) ou une 500 renvoient {error}
+      // → data.clients/data.stats planteraient le rendu
+      setData(res.ok && result?.clients && result?.stats ? result : null)
       setLoading(false)
     } catch (error) {
       console.error('Erreur chargement clients:', error)
@@ -64,7 +71,9 @@ export default function MonthClientsPage() {
       return
     }
 
-    setRelancing({ ...relancing, [client.id]: true })
+    // Mise à jour fonctionnelle : le spread de l'état capturé écraserait
+    // le flag d'une autre ligne en cours d'envoi
+    setRelancing(prev => ({ ...prev, [client.id]: true }))
 
     try {
       const res = await fetch('/api/relances/send', {
@@ -88,7 +97,7 @@ export default function MonthClientsPage() {
       console.error('Erreur relance:', error)
       alert(`Erreur: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
     } finally {
-      setRelancing({ ...relancing, [client.id]: false })
+      setRelancing(prev => ({ ...prev, [client.id]: false }))
     }
   }
 

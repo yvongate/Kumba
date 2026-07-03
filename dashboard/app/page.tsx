@@ -1,7 +1,16 @@
 'use client'
 
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useRef, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
+
+// Session expirée (le middleware renvoie 401 pour les API) → retour au login
+function redirectIfUnauthorized(res: Response): boolean {
+  if (res.status === 401) {
+    window.location.href = '/login'
+    return true
+  }
+  return false
+}
 
 interface Message {
   id: number
@@ -44,6 +53,13 @@ function DashboardContent() {
   const [aiEnabled, setAiEnabled] = useState(true)
   const [togglingAi, setTogglingAi] = useState(false)
 
+  // Réf du téléphone sélectionné : ignorer les réponses fetch arrivées après
+  // un changement de conversation (sinon les messages de l'ancienne s'affichent)
+  const selectedPhoneRef = useRef<string | null>(null)
+  useEffect(() => {
+    selectedPhoneRef.current = selectedPhone
+  }, [selectedPhone])
+
   // Charger la liste des conversations
   useEffect(() => {
     fetchConversations()
@@ -66,8 +82,10 @@ function DashboardContent() {
   async function fetchConversations() {
     try {
       const res = await fetch('/api/conversations', { cache: 'no-store' })
+      if (redirectIfUnauthorized(res)) return
       const data = await res.json()
-      setConversations(data)
+      // Garde : une 500 renvoie {error} → sans ce filtre, .map() plante la page
+      setConversations(Array.isArray(data) ? data : [])
       setLoading(false)
     } catch (error) {
       console.error('Erreur chargement conversations:', error)
@@ -78,8 +96,11 @@ function DashboardContent() {
   async function fetchMessages(phone: string) {
     try {
       const res = await fetch(`/api/conversations/${encodeURIComponent(phone)}`, { cache: 'no-store' })
+      if (redirectIfUnauthorized(res)) return
       const data = await res.json()
-      setMessages(data)
+      // Réponse périmée (l'utilisateur a changé de conversation entre-temps)
+      if (selectedPhoneRef.current !== phone) return
+      setMessages(Array.isArray(data) ? data : [])
     } catch (error) {
       console.error('Erreur chargement messages:', error)
     }
@@ -88,8 +109,10 @@ function DashboardContent() {
   async function fetchAiStatus(phone: string) {
     try {
       const res = await fetch(`/api/conversations/${encodeURIComponent(phone)}/ai-toggle`, { cache: 'no-store' })
+      if (redirectIfUnauthorized(res)) return
       const data = await res.json()
-      setAiEnabled(data.aiEnabled)
+      // Sur erreur serveur, data.aiEnabled est undefined → défaut: activé
+      setAiEnabled(res.ok && typeof data.aiEnabled === 'boolean' ? data.aiEnabled : true)
     } catch (error) {
       console.error('Erreur chargement statut IA:', error)
       setAiEnabled(true) // Défaut: activé

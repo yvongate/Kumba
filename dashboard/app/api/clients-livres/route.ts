@@ -9,6 +9,11 @@ export async function GET(request: NextRequest) {
   try {
     // Filtre actif/inactif (défaut: actifs uniquement)
     const status = request.nextUrl.searchParams.get('status') || 'active'
+    // Liste blanche : une valeur inconnue renverrait silencieusement TOUS les
+    // clients (inactifs compris), ce que le défaut "active" est censé cacher
+    if (!['active', 'inactive', 'all'].includes(status)) {
+      return NextResponse.json({ error: 'status invalide (active|inactive|all)' }, { status: 400 })
+    }
     // eventName 'InitiateCheckout' : 1 seule ligne par commande (la livraison crée
     // aussi un Purchase 'delivered' qu'on ne veut PAS compter en double ici)
     const where: { deliveryStatus: string; eventName: string; isActive?: boolean } = {
