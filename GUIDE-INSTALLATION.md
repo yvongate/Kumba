@@ -129,16 +129,23 @@ Après déploiement, Render donne une URL type `https://agent-baobab-backend.onr
 
 ### 5.2 Variables d'environnement (dashboard)
 
+**Obligatoires (sans elles, la connexion est REFUSÉE) :**
 | Variable | Description |
 |---|---|
 | `DATABASE_URL` | **La même** base PostgreSQL Render que le backend |
 | `BACKEND_URL` | URL Render du backend (ex: `https://agent-baobab-backend.onrender.com`) |
 | `DASHBOARD_EMAIL` | Email de connexion au dashboard (tu choisis) |
 | `DASHBOARD_PASSWORD` | Mot de passe de connexion (tu choisis) |
-| `JWT_SECRET` | **Obligatoire** — longue chaîne aléatoire secrète (sécurise les sessions) |
+| `JWT_SECRET` | Longue chaîne aléatoire secrète (sécurise les sessions) |
+
+**Optionnelle :**
+| Variable | Description |
+|---|---|
 | `INTERNAL_API_KEY` | **sécurité** — voir §7 (la même valeur que le backend, si activé) |
 
-> ⚠️ **`JWT_SECRET` doit être défini** sur Vercel. Sans lui, le code utilise une valeur de secours publique (dans le code) → faille de sécurité. Mets une vraie chaîne aléatoire.
+> 🔒 **Depuis l'audit sécurité, il n'y a PLUS de valeurs par défaut** pour `JWT_SECRET`, `DASHBOARD_EMAIL` et `DASHBOARD_PASSWORD`. Si l'une manque, le dashboard refuse toute connexion (comportement voulu : avant, le code contenait un secret public → n'importe qui pouvait forger un accès admin). Vérifie-les dans Vercel → Settings → Environment Variables **avant** de déployer.
+
+> 🛡️ Le login est aussi protégé contre le brute-force : **5 tentatives max par 15 minutes** (ensuite erreur "Trop de tentatives").
 
 ---
 
@@ -171,7 +178,31 @@ Par défaut, les endpoints du backend sont **ouverts**. Pour les protéger (seul
 
 ---
 
-## 8. Développement en local
+## 8. Vidéos de témoignages (envoyées par Kumba)
+
+Kumba envoie des **témoignages vidéo ciblés** pendant la vente (tag `[TEMOIGNAGE:<clé>]` dans ses réponses). Les vidéos sont **hébergées chez WhatsApp** (media IDs) — aucun stockage sur nos serveurs.
+
+**Les 5 témoignages configurés** (angle digestion) :
+| Clé | Pour quel client |
+|---|---|
+| `honte_social` | A honte de son ventre en public |
+| `emotion` | Découragé, déjà déçu par d'autres produits |
+| `progressif` | Sceptique / impatient |
+| `liberte` | Digestion qui gâche vie sociale/travail |
+| `autorite` | Veut une caution ("qui le recommande ?") |
+
+**Pour changer/ajouter une vidéo :**
+1. Compresser la vidéo **< 16 Mo** (limite WhatsApp) — ex. ffmpeg 720p
+2. Uploader : `cd agent-baobab && node scripts/upload-testimonials.js <clé>=<chemin-vidéo>` (nécessite le `.env`)
+3. Coller l'ID retourné dans `agent-baobab/src/config/testimonialVideos.json` (champ `id` de la clé)
+4. Pour un **nouvel angle** (ex. énergie) : ajouter les entrées dans ce JSON **et** décrire les nouveaux tags dans `system-prompt.md`
+5. Redéployer Render
+
+> ⚠️ Les media IDs WhatsApp peuvent expirer après plusieurs mois. Si une vidéo ne part plus (voir logs Render), ré-uploader avec le script → nouveau ID. **Garde les fichiers vidéo compressés en local** (dossier `videos-compressees/`, non commité).
+
+---
+
+## 9. Développement en local
 
 ### Backend
 ```bash
@@ -197,7 +228,7 @@ npm run dev        # démarre sur le port 3001
 
 ---
 
-## 9. Modifier la base de données (schéma)
+## 10. Modifier la base de données (schéma)
 
 Le projet utilise **`prisma db push`** (pas de fichiers de migration).
 
@@ -207,9 +238,11 @@ Le projet utilise **`prisma db push`** (pas de fichiers de migration).
 
 > ⚠️ `db push` peut **supprimer des colonnes/tables** si tu les retires du schéma. Sauvegarde si besoin.
 
+> ℹ️ Le prochain déploiement ajoutera 2 **index** (`deliveredAt`, `createdAt`) sur la table Conversion — opération **non destructive** (accélère la page Vue d'ensemble et les relances).
+
 ---
 
-## 10. Maintenance courante
+## 11. Maintenance courante
 
 | Tâche | Comment |
 |---|---|
@@ -219,30 +252,36 @@ Le projet utilise **`prisma db push`** (pas de fichiers de migration).
 | **Voir la base** | `cd agent-baobab && npm run db:studio` (avec l'External DATABASE_URL) |
 | **Marquer un client livré** | Dashboard → Commandes → bouton **Livré** |
 | **Relancer un client** | Dashboard → Clients Livrés → panneau Relances |
+| **Voir les chiffres (CA, funnel, activité)** | Dashboard → bouton **📊 Stats** (page Vue d'ensemble) |
+| **Changer une vidéo témoignage** | Voir §8 (upload → ID → `testimonialVideos.json` → redéployer) |
 
 ---
 
-## 11. Ordre de déploiement recommandé
+## 12. Ordre de déploiement recommandé
 
 1. **Base PostgreSQL** (Render) → récupérer `DATABASE_URL`
 2. **Backend** (Render) avec ses variables → récupérer son URL
-3. **Dashboard** (Vercel) avec `BACKEND_URL` + `DATABASE_URL` → récupérer son URL
+3. **Dashboard** (Vercel) avec `BACKEND_URL` + `DATABASE_URL` + `JWT_SECRET` + `DASHBOARD_EMAIL`/`PASSWORD` → récupérer son URL
 4. Mettre `CORS_ORIGIN` (URL dashboard) sur le backend → redéployer
 5. **Webhook WhatsApp** (Meta) → pointer vers le backend
 6. (Optionnel) Activer `INTERNAL_API_KEY` des 2 côtés
 
 ---
 
-## 12. Dépannage rapide
+## 13. Dépannage rapide
 
 | Problème | Piste |
 |---|---|
 | Le build Render échoue sur `prisma db push` | La base n'est pas joignable pendant le build → vérifier `DATABASE_URL` (Internal URL) |
 | Le dashboard ne joint pas le backend | Vérifier `BACKEND_URL` (Vercel) et `CORS_ORIGIN` (Render) |
 | Webhook WhatsApp refusé | Le `WEBHOOK_VERIFY_TOKEN` (Render) doit être identique à celui saisi dans Meta |
+| **Impossible de se connecter ("Configuration serveur incomplète")** | `JWT_SECRET`, `DASHBOARD_EMAIL` ou `DASHBOARD_PASSWORD` manquant sur Vercel → les définir et redéployer |
+| **"Trop de tentatives" au login (429)** | Protection brute-force : attendre ~15 minutes |
 | Redirigé vers /login en boucle | `JWT_SECRET` non défini ou différent entre déploiements |
+| Déconnecté après 7 jours | Normal : le token de session expire → se reconnecter |
 | Backend rejette le dashboard (401) | `INTERNAL_API_KEY` posée d'un seul côté → mettre la même des 2 côtés, ou retirer |
 | Relance vers un dormant ne part pas | Les 4 templates Meta doivent être **Approuvés** |
+| Une vidéo témoignage ne part plus | Media ID expiré → ré-uploader (voir §8) |
 
 ---
 
