@@ -9,7 +9,7 @@ export async function GET() {
   try {
     // Liste limitée aux 500 plus récentes + stats calculées EN BASE
     // (évite de charger toute la table à chaque rafraîchissement)
-    const [conversions, totalCommandes, totalPurchases, revenuAgg, nonExportees] =
+    const [conversions, totalCommandes, totalPurchases, revenuAgg, nonExportees, annulees] =
       await Promise.all([
         prisma.conversion.findMany({ orderBy: { createdAt: 'desc' }, take: 500 }),
         prisma.conversion.count({ where: { eventName: 'InitiateCheckout' } }),
@@ -19,6 +19,10 @@ export async function GET() {
           _sum: { orderValue: true },
         }),
         prisma.conversion.count({ where: { exportedAt: null } }),
+        // Fuite COD : commandes refusées/annulées à la livraison
+        prisma.conversion.count({
+          where: { eventName: 'InitiateCheckout', deliveryStatus: 'cancelled' },
+        }),
       ])
 
     // Transformer pour l'affichage
@@ -45,6 +49,7 @@ export async function GET() {
         totalPurchases,
         totalRevenu: revenuAgg._sum.orderValue || 0,
         commandesNonExportees: nonExportees,
+        commandesAnnulees: annulees,
       },
     })
   } catch (error) {

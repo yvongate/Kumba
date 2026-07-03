@@ -19,7 +19,7 @@ interface StatsData {
     avgBasket: Kpi
     activeClients: Kpi
   }
-  funnel: { conversations: number; orders: number; delivered: number }
+  funnel: { conversations: number; orders: number; delivered: number; cancelled?: number }
   series: Array<{ date: string; revenue: number; orders: number }>
   recent: Array<{ kind: 'delivered' | 'order'; name: string; value: number; at: string }>
 }
@@ -151,9 +151,14 @@ function Funnel({ funnel }: { funnel: StatsData['funnel'] }) {
           </div>
         ))}
       </div>
-      <div className="flex gap-4 mt-4 text-xs text-gray-500">
+      <div className="flex flex-wrap gap-4 mt-4 text-xs text-gray-500">
         <span>Conv → Cmd : <b className="text-gray-700">{rate(funnel.orders, funnel.conversations)}%</b></span>
         <span>Cmd → Livré : <b className="text-gray-700">{rate(funnel.delivered, funnel.orders)}%</b></span>
+        {(funnel.cancelled ?? 0) > 0 && (
+          <span className="text-red-600">
+            ⚠️ Refusées : <b>{funnel.cancelled}</b> ({rate(funnel.cancelled ?? 0, funnel.orders)}% de fuite COD)
+          </span>
+        )}
       </div>
     </div>
   )

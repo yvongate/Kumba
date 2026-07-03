@@ -168,6 +168,8 @@ export async function GET(request: NextRequest) {
         conversations: conversationsCur,
         orders: ordersCur.length,
         delivered: deliveredCur.length,
+        // Fuite COD : commandes de la période refusées/annulées à la livraison
+        cancelled: ordersCur.filter((o) => o.deliveryStatus === 'cancelled').length,
       },
       series,
       recent,

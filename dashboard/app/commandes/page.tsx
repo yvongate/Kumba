@@ -29,10 +29,11 @@ interface DeletingState {
 
 export default function CommandesPage() {
   const [commandes, setCommandes] = useState<Commande[]>([])
-  const [stats, setStats] = useState({ totalCommandes: 0, totalPurchases: 0, totalRevenu: 0, commandesNonExportees: 0 })
+  const [stats, setStats] = useState({ totalCommandes: 0, totalPurchases: 0, totalRevenu: 0, commandesNonExportees: 0, commandesAnnulees: 0 })
   const [loading, setLoading] = useState(true)
   const [confirming, setConfirming] = useState<ConfirmingState>({})
   const [deleting, setDeleting] = useState<DeletingState>({})
+  const [cancelling, setCancelling] = useState<{ [key: number]: boolean }>({})
   const [exporting, setExporting] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
 
@@ -99,6 +100,36 @@ export default function CommandesPage() {
       alert(`Erreur: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
     } finally {
       setConfirming(prev => ({ ...prev, [commandeId]: false }))
+    }
+  }
+
+  async function cancelCommande(commandeId: number, restore = false) {
+    const confirmMsg = restore
+      ? 'Réactiver cette commande (retour en attente) ?'
+      : 'Marquer cette commande comme REFUSÉE/ANNULÉE ? (le client n\'a pas pris livraison)'
+    if (!confirm(confirmMsg)) return
+
+    setCancelling(prev => ({ ...prev, [commandeId]: true }))
+
+    try {
+      const res = await fetch(`/api/commandes/${commandeId}/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restore }),
+        cache: 'no-store',
+      })
+
+      if (!res.ok) {
+        const error = await res.json()
+        throw new Error(error.error || 'Erreur')
+      }
+
+      await fetchCommandes()
+    } catch (error) {
+      console.error('Erreur annulation:', error)
+      alert(`Erreur: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
+    } finally {
+      setCancelling(prev => ({ ...prev, [commandeId]: false }))
     }
   }
 
@@ -185,7 +216,7 @@ export default function CommandesPage() {
   }
 
   // Stats calculées côté serveur (sur toute la base, pas seulement la liste affichée)
-  const { totalCommandes, totalPurchases, totalRevenu, commandesNonExportees } = stats
+  const { totalCommandes, totalPurchases, totalRevenu, commandesNonExportees, commandesAnnulees } = stats
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -234,14 +265,18 @@ export default function CommandesPage() {
 
       {/* Stats */}
       <div className="max-w-7xl mx-auto px-3 md:px-4 py-4 md:py-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 mb-4 md:mb-6">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-2 md:gap-4 mb-4 md:mb-6">
           <div className="bg-white p-3 md:p-4 rounded-lg shadow">
             <div className="text-xl md:text-2xl font-bold text-blue-600">{totalCommandes}</div>
-            <div className="text-xs md:text-sm text-gray-500">En attente</div>
+            <div className="text-xs md:text-sm text-gray-500">Commandes</div>
           </div>
           <div className="bg-white p-3 md:p-4 rounded-lg shadow">
             <div className="text-xl md:text-2xl font-bold text-green-600">{totalPurchases}</div>
             <div className="text-xs md:text-sm text-gray-500">Livrees</div>
+          </div>
+          <div className="bg-white p-3 md:p-4 rounded-lg shadow">
+            <div className="text-xl md:text-2xl font-bold text-red-600">{commandesAnnulees}</div>
+            <div className="text-xs md:text-sm text-gray-500">Refusées</div>
           </div>
           <div className="bg-white p-3 md:p-4 rounded-lg shadow">
             <div className="text-lg md:text-2xl font-bold text-purple-600">{formatPrice(totalRevenu, 'FCFA')}</div>
@@ -290,12 +325,18 @@ export default function CommandesPage() {
                     <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap">
                       <span
                         className={`px-1 md:px-2 py-0.5 md:py-1 text-xs rounded-full ${
-                          cmd.eventName === 'Purchase'
+                          cmd.eventName === 'Purchase' || cmd.deliveryStatus === 'delivered'
                             ? 'bg-green-100 text-green-800'
-                            : 'bg-blue-100 text-blue-800'
+                            : cmd.deliveryStatus === 'cancelled'
+                              ? 'bg-red-100 text-red-800'
+                              : 'bg-blue-100 text-blue-800'
                         }`}
                       >
-                        {cmd.eventName === 'Purchase' ? 'Livre' : 'Attente'}
+                        {cmd.eventName === 'Purchase' || cmd.deliveryStatus === 'delivered'
+                          ? 'Livre'
+                          : cmd.deliveryStatus === 'cancelled'
+                            ? 'Annulée'
+                            : 'Attente'}
                       </span>
                     </td>
                     <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap text-xs md:text-sm text-gray-900">
@@ -332,19 +373,37 @@ export default function CommandesPage() {
                     </td>
                     <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap">
                       <div className="flex flex-col md:flex-row gap-1 md:gap-2">
-                        {cmd.eventName === 'InitiateCheckout' && cmd.deliveryStatus !== 'delivered' && (
-                          <button
-                            onClick={() => confirmPurchase(cmd.id)}
-                            disabled={confirming[cmd.id]}
-                            className="px-2 md:px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
-                          >
-                            {confirming[cmd.id] ? '...' : 'Livré'}
-                          </button>
+                        {cmd.eventName === 'InitiateCheckout' && cmd.deliveryStatus !== 'delivered' && cmd.deliveryStatus !== 'cancelled' && (
+                          <>
+                            <button
+                              onClick={() => confirmPurchase(cmd.id)}
+                              disabled={confirming[cmd.id]}
+                              className="px-2 md:px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                            >
+                              {confirming[cmd.id] ? '...' : 'Livré'}
+                            </button>
+                            <button
+                              onClick={() => cancelCommande(cmd.id)}
+                              disabled={cancelling[cmd.id]}
+                              className="px-2 md:px-3 py-1 text-xs bg-orange-600 text-white rounded hover:bg-orange-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                            >
+                              {cancelling[cmd.id] ? '...' : 'Refusée'}
+                            </button>
+                          </>
                         )}
                         {cmd.eventName === 'InitiateCheckout' && cmd.deliveryStatus === 'delivered' && (
                           <span className="px-2 md:px-3 py-1 text-xs bg-gray-200 text-gray-600 rounded">
                             OK
                           </span>
+                        )}
+                        {cmd.eventName === 'InitiateCheckout' && cmd.deliveryStatus === 'cancelled' && (
+                          <button
+                            onClick={() => cancelCommande(cmd.id, true)}
+                            disabled={cancelling[cmd.id]}
+                            className="px-2 md:px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                          >
+                            {cancelling[cmd.id] ? '...' : 'Réactiver'}
+                          </button>
                         )}
                         <button
                           onClick={() => deleteCommande(cmd.id)}
