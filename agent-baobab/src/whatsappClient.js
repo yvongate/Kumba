@@ -269,10 +269,13 @@ export async function uploadWhatsAppMedia(buffer, mimeType, filename = 'file') {
   form.append('type', mimeType);
   form.append('file', new Blob([buffer], { type: mimeType }), filename);
 
+  // Timeout large (120s) : les uploads de vidéos peuvent être volumineux,
+  // mais on ne doit jamais attendre indéfiniment
   const res = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${config.whatsapp.accessToken}` },
     body: form,
+    signal: AbortSignal.timeout(120000),
   });
 
   const data = await res.json();

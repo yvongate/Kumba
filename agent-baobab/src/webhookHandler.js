@@ -16,7 +16,9 @@ const conversationsCache = new LRUCache({
 });
 
 // Cache pour mémoriser les clients qui ont déjà passé commande (éviter détections multiples)
-const ordersDetectedCache = new Set();
+// TTL 14 jours = aligné sur la fenêtre hasRecentPendingOrder (DB) → un client qui revient
+// racheter plus tard redéclenche bien la détection (le Set sans TTL bloquait les rachats)
+const ordersDetectedCache = new LRUCache({ max: 5000, ttl: 1000 * 60 * 60 * 24 * 14 });
 
 // Anti-doublon : mémorise les message.id déjà traités (Meta peut renvoyer le même webhook)
 const processedMessages = new LRUCache({ max: 2000, ttl: 1000 * 60 * 60 }); // 1h
@@ -283,14 +285,14 @@ export async function handleIncomingMessage(body) {
         const dejaEnregistree = await hasRecentPendingOrder(from);
 
         if (dejaEnregistree) {
-          ordersDetectedCache.add(from);
+          ordersDetectedCache.set(from, true);
           console.log('⏭️  Commande récente déjà en base, on évite le doublon');
         } else {
           // 1. SAUVEGARDER EN DB D'ABORD (action critique, ne doit jamais être bloquée)
           let savedConversion = null;
           try {
             savedConversion = await saveInitiateCheckout(orderData, from, null);
-            ordersDetectedCache.add(from); // marquer SEULEMENT après une sauvegarde réussie
+            ordersDetectedCache.set(from, true); // marquer SEULEMENT après une sauvegarde réussie
             registerPendingOrder(from, orderData, null);
             console.log(`💾 Conversion sauvegardée en DB (ID: ${savedConversion.id})`);
           } catch (dbError) {

@@ -77,6 +77,14 @@ export async function generateFollowUpMessage(customerPhone) {
  */
 export async function sendFollowUp(customerPhone, conversionId) {
   try {
+    // Pre-verifier que la conversion existe AVANT d'envoyer : un id inexistant
+    // faisait echouer l'ecriture DB apres l'envoi -> 500 + double envoi au retry
+    const id = Number(conversionId);
+    const conversion = await prisma.conversion.findUnique({ where: { id } });
+    if (!conversion) {
+      throw new Error(`Conversion ${conversionId} introuvable`);
+    }
+
     // Generer le message personnalise
     const followUpMessage = await generateFollowUpMessage(customerPhone);
 
@@ -88,7 +96,7 @@ export async function sendFollowUp(customerPhone, conversionId) {
 
     // Mettre a jour la date de relance dans la conversion
     await prisma.conversion.update({
-      where: { id: conversionId },
+      where: { id },
       data: { followUpSentAt: new Date() },
     });
 
@@ -115,7 +123,8 @@ export async function sendBulkFollowUp(clients, delayMs = 2000) {
   let success = 0;
   let failed = 0;
 
-  for (const client of clients) {
+  for (let i = 0; i < clients.length; i++) {
+    const client = clients[i];
     try {
       const result = await sendFollowUp(client.phone, client.conversionId);
       results.push({ phone: client.phone, ...result });
@@ -130,7 +139,7 @@ export async function sendBulkFollowUp(clients, delayMs = 2000) {
     }
 
     // Attendre entre chaque envoi pour eviter rate limiting WhatsApp
-    if (clients.indexOf(client) < clients.length - 1) {
+    if (i < clients.length - 1) {
       await new Promise(resolve => setTimeout(resolve, delayMs));
     }
   }

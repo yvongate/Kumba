@@ -3,6 +3,16 @@ import { config } from './config.js';
 import { packPrice as PACK_PRICE, packName as PACK_NAME } from './config/productConfig.js';
 
 /**
+ * Échapper les caractères spéciaux Markdown (Telegram) dans les champs client.
+ * Un nom/adresse contenant _ * [ ` casserait le parse Telegram (400) → notif perdue.
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeMarkdown(value) {
+  return String(value ?? '').replace(/([_*[\]`])/g, '\\$1');
+}
+
+/**
  * Formater et envoyer une commande sur Telegram
  * @param {object} orderData - Données de la commande
  * @param {string} customerPhone - Numéro du client
@@ -11,19 +21,19 @@ import { packPrice as PACK_PRICE, packName as PACK_NAME } from './config/product
 export async function forwardOrderToYvon(orderData, customerPhone) {
   const { fullName, address, phone, quantity } = orderData;
 
-  // Nombre de packs (défaut 1) et prix total
-  const packs = quantity && quantity > 0 ? quantity : 1;
+  // Nombre de packs : toujours un entier >= 1 (même normalisation que saveConversion)
+  const packs = Math.max(1, Math.trunc(Number(quantity)) || 1);
   const totalPrice = packs * PACK_PRICE;
 
-  // Formater le message pour Telegram (Markdown)
+  // Formater le message pour Telegram (Markdown) — champs client échappés
   const message = `🆕 *NOUVELLE COMMANDE BAOBAB*
 
-👤 *Client:* ${fullName}
-📞 *Téléphone:* ${phone}
-💬 *WhatsApp:* ${customerPhone}
+👤 *Client:* ${escapeMarkdown(fullName)}
+📞 *Téléphone:* ${escapeMarkdown(phone)}
+💬 *WhatsApp:* ${escapeMarkdown(customerPhone)}
 
 📍 *Adresse de livraison:*
-${address}
+${escapeMarkdown(address)}
 
 📦 *Commande:*
 ${packs} × ${PACK_NAME} = *${totalPrice.toLocaleString()} ${config.product.currency}*

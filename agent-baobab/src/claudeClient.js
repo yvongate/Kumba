@@ -58,8 +58,12 @@ export async function sendMessageToClaude(userMessage, conversationHistory = [])
       messages: messages,
     });
 
-    // Extraire la réponse textuelle
-    const responseText = message.content[0].text;
+    // Extraire la réponse textuelle (garde : content peut être vide ou non-texte)
+    const textBlock = message.content.find((b) => b.type === 'text');
+    const responseText = textBlock?.text ?? '';
+    if (!responseText) {
+      throw new Error('Réponse Claude vide ou sans bloc texte');
+    }
 
     return {
       response: responseText,
@@ -111,7 +115,11 @@ export async function sendMessageWithCustomPrompt(userMessage, customSystemPromp
       messages: messages,
     });
 
-    const responseText = message.content[0].text;
+    const textBlock = message.content.find((b) => b.type === 'text');
+    const responseText = textBlock?.text ?? '';
+    if (!responseText) {
+      throw new Error('Réponse Claude vide ou sans bloc texte');
+    }
 
     return {
       response: responseText,

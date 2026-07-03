@@ -15,16 +15,26 @@ const app = express();
 // Servir les fichiers statiques (images marketing)
 app.use('/images', express.static(join(__dirname, '..', 'public', 'images')));
 
-// Trust proxy - pour ngrok et autres proxies (X-Forwarded-For)
-app.set('trust proxy', true);
+// Trust proxy - 1 seul saut (Render/ngrok) : `true` permettrait de forger
+// X-Forwarded-For et de contourner le rate-limit par IP
+app.set('trust proxy', 1);
 
 // CORS - autoriser le dashboard frontend (Vercel)
-const corsOptions = {
-  origin: config.app.corsOrigin || '*',
-  methods: ['GET', 'POST', 'DELETE', 'PUT', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  credentials: true,
-};
+// Sans CORS_ORIGIN explicite : pas de wildcard + credentials (combo invalide navigateur).
+// Les appels dashboard passent côté serveur (backendFetch) → non concernés par CORS.
+const corsOptions = config.app.corsOrigin
+  ? {
+      origin: config.app.corsOrigin,
+      methods: ['GET', 'POST', 'DELETE', 'PUT', 'PATCH'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
+      credentials: true,
+    }
+  : {
+      origin: '*',
+      methods: ['GET', 'POST', 'DELETE', 'PUT', 'PATCH'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
+      credentials: false,
+    };
 app.use(cors(corsOptions));
 
 // Rate limiting - protection contre les abus
@@ -72,10 +82,18 @@ function verifyWebhookSignature(req) {
       .update(req.rawBody)
       .digest('hex');
 
-  return crypto.timingSafeEqual(
-    Buffer.from(signature),
-    Buffer.from(expectedSignature)
-  );
+  // timingSafeEqual jette une RangeError si les longueurs diffèrent :
+  // une signature forgée de mauvaise longueur ne doit PAS faire planter le serveur
+  const sigBuffer = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expectedSignature);
+  if (sigBuffer.length !== expectedBuffer.length) {
+    return false;
+  }
+  try {
+    return crypto.timingSafeEqual(sigBuffer, expectedBuffer);
+  } catch {
+    return false;
+  }
 }
 
 // Endpoint de santé
@@ -158,12 +176,15 @@ app.post('/api/follow-up', requireInternalKey, async (req, res) => {
   try {
     const { phone, conversionId } = req.body;
 
-    if (!phone || !conversionId) {
-      return res.status(400).json({ error: 'Phone et conversionId requis' });
+    // Prisma exige un Int : valider le type AVANT tout envoi (un id invalide
+    // faisait échouer l'écriture DB après l'envoi WhatsApp → double envoi au retry)
+    const id = Number(conversionId);
+    if (!phone || !Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Phone et conversionId (entier) requis' });
     }
 
     const { sendFollowUp } = await import('./followUpHandler.js');
-    const result = await sendFollowUp(phone, conversionId);
+    const result = await sendFollowUp(phone, id);
 
     res.json(result);
   } catch (error) {

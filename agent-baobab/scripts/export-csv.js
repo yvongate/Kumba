@@ -96,8 +96,12 @@ function escapeCSV(value) {
   if (value === null || value === undefined) {
     return '';
   }
-  const str = String(value);
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+  let str = String(value);
+  // Neutraliser l'injection de formule tableur (=, +, -, @ en début de cellule)
+  if (/^[=+\-@]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;

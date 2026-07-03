@@ -50,13 +50,23 @@ ${formatConversationForAnalysis(conversationHistory)}`;
 
     const orderData = JSON.parse(jsonMatch[0]);
 
+    // Une info est valide si c'est une chaîne non vide (le modèle peut renvoyer null/"null")
+    const isFilled = (v) => typeof v === 'string' && v.trim().length > 0 && v.trim().toLowerCase() !== 'null';
+    const complete = orderData.isComplete === true
+      && isFilled(orderData.fullName)
+      && isFilled(orderData.address)
+      && isFilled(orderData.phone);
+
+    // Quantité : toujours un entier >= 1 (le modèle peut renvoyer une chaîne ou un décimal)
+    const quantity = Math.max(1, Math.trunc(Number(orderData.quantity)) || 1);
+
     return {
-      isComplete: orderData.isComplete === true,
-      orderData: orderData.isComplete ? {
-        fullName: orderData.fullName,
-        address: orderData.address,
-        phone: orderData.phone,
-        quantity: orderData.quantity && orderData.quantity > 0 ? orderData.quantity : 1,
+      isComplete: complete,
+      orderData: complete ? {
+        fullName: orderData.fullName.trim(),
+        address: orderData.address.trim(),
+        phone: orderData.phone.trim(),
+        quantity,
       } : null,
     };
   } catch (error) {

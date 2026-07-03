@@ -49,11 +49,11 @@ function extractCityFromAddress(address) {
 export async function saveConversion(eventName, orderData, customerPhone, ctwaClid = null) {
   const { fullName, address, phone, quantity } = orderData;
 
-  // Nombre de packs commandés (défaut: 1 pack)
-  const packs = quantity && quantity > 0 ? quantity : 1;
+  // Nombre de packs commandés : toujours un entier >= 1 (Prisma exige un Int)
+  const packs = Math.max(1, Math.trunc(Number(quantity)) || 1);
 
-  // Separer prenom et nom
-  const nameParts = fullName.trim().split(' ');
+  // Separer prenom et nom (garde : le nom peut manquer si l'appelant n'a pas validé)
+  const nameParts = (fullName || '').trim().split(' ');
   const firstName = nameParts[0] || '';
   const lastName = nameParts.slice(1).join(' ') || '';
 

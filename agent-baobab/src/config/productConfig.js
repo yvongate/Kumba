@@ -11,6 +11,11 @@ const productsConfig = JSON.parse(
   readFileSync(join(__dirname, 'products.json'), 'utf-8')
 );
 
+// Erreur de config claire plutôt qu'un TypeError obscur à l'import
+if (!Array.isArray(productsConfig.products) || productsConfig.products.length === 0) {
+  throw new Error('products.json invalide : le tableau "products" doit contenir au moins un produit');
+}
+
 export const product = productsConfig.products[0];
 export const packPrice = product.price;
 export const packName = product.name;

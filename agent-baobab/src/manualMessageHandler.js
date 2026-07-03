@@ -1,7 +1,5 @@
 import { sendWhatsAppMessage } from './whatsappClient.js';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import prisma from './database/prismaClient.js';
 
 /**
  * Envoyer un message manuel (intervention du superviseur)
