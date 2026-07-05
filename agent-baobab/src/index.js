@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { config } from './config.js';
 import { verifyWebhook, handleIncomingMessage } from './webhookHandler.js';
+import { startQualityMonitoring } from './qualityMonitor.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -297,4 +298,7 @@ app.listen(PORT, () => {
   console.log(`📍 Zone: ${config.product.deliveryZone}`);
   console.log('');
   console.log('⏳ En attente de messages WhatsApp...');
+
+  // Surveillance de la note qualité WhatsApp (alerte Telegram si dégradée)
+  startQualityMonitoring();
 });
