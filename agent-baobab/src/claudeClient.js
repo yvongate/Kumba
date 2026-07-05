@@ -14,24 +14,30 @@ const anthropic = new Anthropic({
   timeout: 60000, // 60 secondes timeout
 });
 
-// Charger le prompt système et injecter les prix (config produit centralisée)
-const systemPromptPath = join(__dirname, 'prompts', 'system-prompt.md');
-let SYSTEM_PROMPT = readFileSync(systemPromptPath, 'utf-8');
+// Injecter les variables produit (config centralisée) dans un prompt
+function injectVars(text) {
+  return text
+    .replace(/\{\{PRODUCT_NAME\}\}/g, mainProduct.name)
+    .replace(/\{\{PRICE\}\}/g, mainProduct.price.toLocaleString('fr-FR'))
+    .replace(/\{\{ORIGINAL_PRICE\}\}/g, (mainProduct.originalPrice || mainProduct.price).toLocaleString('fr-FR'))
+    .replace(/\{\{RECURRING_PRICE\}\}/g, (mainProduct.recurringPrice || mainProduct.price).toLocaleString('fr-FR'))
+    .replace(/\{\{QUANTITY\}\}/g, mainProduct.quantity || 1)
+    .replace(/\{\{DELIVERY_ZONE\}\}/g, delivery.zone)
+    .replace(/\{\{DELIVERY_COST\}\}/g, delivery.costText)
+    .replace(/\{\{PAYMENT_METHOD\}\}/g, delivery.payment)
+    .replace(/\{\{CURRENCY\}\}/g, currency)
+    .replace(/\{\{PROMO_ACTIVE\}\}/g, promo.active ? 'oui' : 'non')
+    .replace(/\{\{PROMO_ENDS_IN\}\}/g, promo.endsIn || '')
+    .replace(/\{\{PROMO_MESSAGE\}\}/g, promo.message || '')
+    .replace(/\{\{ADVISOR_SUPPORT\}\}/g, accomp.advisor || '');
+}
 
-SYSTEM_PROMPT = SYSTEM_PROMPT
-  .replace(/\{\{PRODUCT_NAME\}\}/g, mainProduct.name)
-  .replace(/\{\{PRICE\}\}/g, mainProduct.price.toLocaleString('fr-FR'))
-  .replace(/\{\{ORIGINAL_PRICE\}\}/g, (mainProduct.originalPrice || mainProduct.price).toLocaleString('fr-FR'))
-  .replace(/\{\{RECURRING_PRICE\}\}/g, (mainProduct.recurringPrice || mainProduct.price).toLocaleString('fr-FR'))
-  .replace(/\{\{QUANTITY\}\}/g, mainProduct.quantity || 1)
-  .replace(/\{\{DELIVERY_ZONE\}\}/g, delivery.zone)
-  .replace(/\{\{DELIVERY_COST\}\}/g, delivery.costText)
-  .replace(/\{\{PAYMENT_METHOD\}\}/g, delivery.payment)
-  .replace(/\{\{CURRENCY\}\}/g, currency)
-  .replace(/\{\{PROMO_ACTIVE\}\}/g, promo.active ? 'oui' : 'non')
-  .replace(/\{\{PROMO_ENDS_IN\}\}/g, promo.endsIn || '')
-  .replace(/\{\{PROMO_MESSAGE\}\}/g, promo.message || '')
-  .replace(/\{\{ADVISOR_SUPPORT\}\}/g, accomp.advisor || '');
+// Deux personas partageant la MÊME mémoire de conversation :
+// - kumba      : vendeuse (prospects, avant la commande)
+// - conseiller : accompagnement bien-être (clients livrés & actifs, après-vente)
+const SYSTEM_PROMPT = injectVars(readFileSync(join(__dirname, 'prompts', 'system-prompt.md'), 'utf-8'));
+const CONSEILLER_PROMPT = injectVars(readFileSync(join(__dirname, 'prompts', 'conseiller-prompt.md'), 'utf-8'));
+const PROMPTS = { kumba: SYSTEM_PROMPT, conseiller: CONSEILLER_PROMPT };
 
 /**
  * Envoyer un message à Claude et obtenir une réponse
@@ -39,8 +45,11 @@ SYSTEM_PROMPT = SYSTEM_PROMPT
  * @param {Array} conversationHistory - Historique de la conversation (optionnel)
  * @returns {Promise<{response: string, usage: object}>}
  */
-export async function sendMessageToClaude(userMessage, conversationHistory = []) {
+export async function sendMessageToClaude(userMessage, conversationHistory = [], persona = 'kumba') {
   try {
+    // Choisir le persona (vendeuse Kumba ou conseiller bien-être). Même mémoire.
+    const systemPrompt = PROMPTS[persona] || SYSTEM_PROMPT;
+
     // Construire l'historique des messages
     const messages = [
       ...conversationHistory,
@@ -50,11 +59,19 @@ export async function sendMessageToClaude(userMessage, conversationHistory = [])
       },
     ];
 
-    // Appeler l'API Claude
+    // Appeler l'API Claude — le system-prompt (gros et stable) est MIS EN CACHE.
+    // 1er appel = écriture (x1,25), appels suivants dans les 5 min = lecture (x0,1).
+    // Chaque persona a son propre cache (prompt différent).
     const message = await anthropic.messages.create({
       model: config.claude.model,
       max_tokens: 2048, // Permettre des réponses assez longues pour le storytelling
-      system: SYSTEM_PROMPT,
+      system: [
+        {
+          type: 'text',
+          text: systemPrompt,
+          cache_control: { type: 'ephemeral' },
+        },
+      ],
       messages: messages,
     });
 
@@ -70,6 +87,8 @@ export async function sendMessageToClaude(userMessage, conversationHistory = [])
       usage: {
         inputTokens: message.usage.input_tokens,
         outputTokens: message.usage.output_tokens,
+        cacheWriteTokens: message.usage.cache_creation_input_tokens || 0,
+        cacheReadTokens: message.usage.cache_read_input_tokens || 0,
       },
     };
   } catch (error) {

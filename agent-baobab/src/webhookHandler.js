@@ -4,7 +4,7 @@ import { getTestimonial } from './config/testimonialVideos.js';
 import { detectOrder, shouldCheckForOrder } from './orderDetector.js';
 import { forwardOrderToYvon } from './orderForwarder.js';
 import { registerPendingOrder } from './purchaseTracker.js';
-import { saveInitiateCheckout, hasRecentPendingOrder } from './database/conversionsRepository.js';
+import { saveInitiateCheckout, hasRecentPendingOrder, markClientInactive, isPostSaleActiveClient } from './database/conversionsRepository.js';
 import { saveMessage, getConversationHistory as getConversationFromDB, isAiEnabled } from './database/conversationsRepository.js';
 import { LRUCache } from 'lru-cache';
 
@@ -116,15 +116,27 @@ function maskPhone(phone) {
  * @param {string} response - Réponse à envoyer (pour évaluer le temps de frappe)
  * @returns {number} - Délai en millisecondes
  */
-function calculateRealisticDelay(clientMessage, response) {
+function calculateRealisticDelay(clientMessage, response, context = {}) {
+  const { isFirstContact = false, isCollecting = false } = context;
+
   // Temps de lecture du message client (environ 200ms par mot)
   const clientWords = clientMessage.split(/\s+/).length;
   const readingTime = Math.min(clientWords * 200, 2000); // Max 2 sec de lecture
 
-  // Temps de "réflexion" aléatoire (2-4 secondes)
-  const thinkingTime = 2000 + Math.random() * 2000;
+  // Temps de "réflexion" selon l'étape de la conversation :
+  // - collecte de commande : conseillère concentrée, réponses vives (0.5-1.5s)
+  // - premier contact : elle "découvre" le message, un peu plus lent (4-8s)
+  // - conversation normale : 2-4s
+  let thinkingTime;
+  if (isCollecting) {
+    thinkingTime = 500 + Math.random() * 1000;
+  } else if (isFirstContact) {
+    thinkingTime = 4000 + Math.random() * 4000;
+  } else {
+    thinkingTime = 2000 + Math.random() * 2000;
+  }
 
-  // Temps de frappe (environ 50ms par caractère, mais plafonné)
+  // Temps de frappe (environ 30ms par caractère, mais plafonné)
   const responseLength = response.length;
   const typingTime = Math.min(responseLength * 30, 4000); // Max 4 sec de frappe
 
@@ -132,8 +144,40 @@ function calculateRealisticDelay(clientMessage, response) {
   const baseDelay = readingTime + thinkingTime + typingTime;
   const variation = baseDelay * (0.8 + Math.random() * 0.4);
 
-  // Minimum 3 secondes, maximum 10 secondes
-  return Math.max(3000, Math.min(Math.round(variation), 10000));
+  // Bornes selon l'étape
+  if (isCollecting) return Math.max(2000, Math.min(Math.round(variation), 5000)); // 2-5s
+  if (isFirstContact) return Math.max(5000, Math.min(Math.round(variation), 15000)); // 5-15s
+  return Math.max(3000, Math.min(Math.round(variation), 10000)); // 3-10s
+}
+
+/**
+ * Détecter une demande d'OPT-OUT (le client ne veut plus être contacté).
+ * Patterns volontairement stricts pour éviter les faux positifs :
+ * un opt-out raté se rattrape, un client actif désactivé par erreur se réactive
+ * dans le dashboard — mais relancer un opposant = signalement probable.
+ * @param {string} message - Message du client
+ * @returns {boolean}
+ */
+function isOptOutMessage(message) {
+  const text = (message || '').trim().toLowerCase();
+  if (/^stop$/.test(text)) return true;
+  return /(ne\s+m['e ]\s*[ée]cri(s|vez)\s+plus|arr[êe]te?z?\s+de\s+m['e ]\s*[ée]crire|ne\s+me\s+(contacte|relance)z?\s+plus|laissez?[- ]moi\s+tranquille|me\s+d[ée]sabonner|plus\s+de\s+messages?\s+svp)/i.test(text);
+}
+
+/**
+ * Détecter si la conversation est en phase de COLLECTE de commande
+ * (Kumba demande nom/adresse/téléphone/packs ou récapitule)
+ * @param {string} response - Réponse de Kumba sur le point d'être envoyée
+ * @param {Array} history - Historique de la conversation
+ * @returns {boolean}
+ */
+function isCollectingOrder(response, history) {
+  const collectPattern = /nom complet|o[uù] est-ce qu'on vous livre|quelle? commune|quel num[eé]ro|num[eé]ro le livreur|combien de packs?|je r[eé]capitule|r[eé]capitulons/i;
+  if (collectPattern.test(response)) return true;
+  // Le dernier message de Kumba posait une question de collecte → le client
+  // vient de répondre, on est toujours dans la prise de commande
+  const lastAssistant = [...history].reverse().find((m) => m.role === 'assistant');
+  return lastAssistant ? collectPattern.test(lastAssistant.content) : false;
 }
 
 /**
@@ -220,6 +264,9 @@ export async function handleIncomingMessage(body) {
     }
 
     // Ajouter le message client a l'historique
+    // Premier contact = aucun historique avant ce message (pour le délai humain)
+    const isFirstContact = conversationHistory.length === 0;
+
     conversationHistory.push({
       role: 'user',
       content: messageText,
@@ -232,6 +279,19 @@ export async function handleIncomingMessage(body) {
       console.error('⚠️ Erreur sauvegarde message client (non-bloquant):', dbError.message);
     }
 
+    // OPT-OUT : le client ne veut plus être contacté → marquer INACTIF
+    // immédiatement (plus aucune relance) pour protéger la note qualité.
+    // Kumba répond quand même une dernière fois (le prompt lui dit de
+    // confirmer poliment l'arrêt), puis silence.
+    if (isOptOutMessage(messageText)) {
+      try {
+        const updated = await markClientInactive(from);
+        console.log(`🚫 OPT-OUT détecté pour ${maskPhone(from)} → client marqué inactif (${updated} ligne(s))`);
+      } catch (dbError) {
+        console.error('⚠️ Erreur marquage opt-out (non-bloquant):', dbError.message);
+      }
+    }
+
     // Verifier si l'IA est activee pour cette conversation
     const aiEnabled = await isAiEnabled(from);
     if (!aiEnabled) {
@@ -239,9 +299,13 @@ export async function handleIncomingMessage(body) {
       return; // Ne pas répondre, laisser l'humain gérer
     }
 
-    // Envoyer a Claude pour obtenir la reponse de Kumba
-    console.log('🤖 Envoi à Claude...');
-    const claudeResponse = await sendMessageToClaude(messageText, conversationHistory);
+    // Choisir le persona : conseiller bien-être (client livré + actif) ou Kumba (vendeuse).
+    // Les deux partagent la MÊME mémoire (l'historique ne change pas, seul le personnage change).
+    const persona = (await isPostSaleActiveClient(from)) ? 'conseiller' : 'kumba';
+
+    // Envoyer a Claude pour obtenir la reponse
+    console.log(`🤖 Envoi à Claude (persona: ${persona})...`);
+    const claudeResponse = await sendMessageToClaude(messageText, conversationHistory, persona);
 
     // Ajouter la reponse de Kumba a l'historique
     conversationHistory.push({
@@ -259,16 +323,25 @@ export async function handleIncomingMessage(body) {
     // Mettre a jour le cache
     conversationsCache.set(from, conversationHistory);
 
-    // Calculer un délai réaliste pour simuler une vraie personne
-    const delay = calculateRealisticDelay(messageText, claudeResponse.response);
-    console.log(`⏳ Attente ${(delay / 1000).toFixed(1)}s avant réponse...`);
+    // Calculer un délai réaliste pour simuler une vraie personne,
+    // adapté à l'étape : collecte de commande = vif, premier contact = plus lent
+    const isCollecting = isCollectingOrder(claudeResponse.response, conversationHistory);
+    const delay = calculateRealisticDelay(messageText, claudeResponse.response, {
+      isFirstContact,
+      isCollecting,
+    });
+    console.log(`⏳ Attente ${(delay / 1000).toFixed(1)}s avant réponse${isCollecting ? ' (collecte: rapide)' : isFirstContact ? ' (1er contact: posé)' : ''}...`);
     await sleep(delay);
 
     // Envoyer la réponse sur WhatsApp (avec images si détectées)
     await sendResponseWithMedia(from, claudeResponse.response);
 
     console.log(`✅ Réponse envoyée à ${maskPhone(from)}`);
-    console.log(`📊 Tokens utilisés: ${claudeResponse.usage.inputTokens} in / ${claudeResponse.usage.outputTokens} out`);
+    const u = claudeResponse.usage;
+    const cacheInfo = (u.cacheReadTokens || u.cacheWriteTokens)
+      ? ` | cache: ${u.cacheReadTokens || 0} lus (x0,1) / ${u.cacheWriteTokens || 0} écrits (x1,25)`
+      : '';
+    console.log(`📊 Tokens: ${u.inputTokens} in / ${u.outputTokens} out${cacheInfo}`);
 
     // Vérifier si on doit analyser pour une commande complète (analyse intelligente)
     // ET que ce client n'a pas déjà eu une commande détectée

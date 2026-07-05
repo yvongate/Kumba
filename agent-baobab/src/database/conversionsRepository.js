@@ -136,5 +136,35 @@ export async function hasRecentPendingOrder(customerPhone) {
   return !!existing;
 }
 
+/**
+ * Le client est-il en phase APRÈS-VENTE active ? (→ persona conseiller bien-être)
+ * Vrai si le client a une commande LIVRÉE et est marqué ACTIF (toggle dashboard).
+ * Sinon (prospect, ou repassé inactif) → persona Kumba (vendeuse).
+ * @param {string} phone - Numéro WhatsApp du client
+ * @returns {Promise<boolean>}
+ */
+export async function isPostSaleActiveClient(phone) {
+  const row = await prisma.conversion.findFirst({
+    where: { customerPhoneRaw: phone, deliveryStatus: 'delivered', isActive: true },
+    select: { id: true },
+  });
+  return !!row;
+}
+
+/**
+ * Marquer un client INACTIF (opt-out) : il ne veut plus être contacté.
+ * Le retire de la liste des clients actifs du dashboard → plus AUCUNE relance
+ * (manuelle ou template). Protège la note de qualité WhatsApp.
+ * @param {string} customerPhone - Numéro WhatsApp du client
+ * @returns {Promise<number>} - Nombre de lignes mises à jour
+ */
+export async function markClientInactive(customerPhone) {
+  const result = await prisma.conversion.updateMany({
+    where: { customerPhoneRaw: customerPhone },
+    data: { isActive: false },
+  });
+  return result.count;
+}
+
 // (Fonctions retirées car inutilisées : savePurchase, getUnexportedConversions,
 //  markAsExported, getAllConversions, findPendingCheckout)
