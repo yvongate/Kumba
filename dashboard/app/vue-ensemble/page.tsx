@@ -19,6 +19,7 @@ interface StatsData {
     avgBasket: Kpi
     activeClients: Kpi
   }
+  monthGoal: { goal: number; revenue: number; reached: boolean; pct: number; month: string }
   funnel: { conversations: number; orders: number; delivered: number; cancelled?: number }
   series: Array<{ date: string; revenue: number; orders: number }>
   recent: Array<{ kind: 'delivered' | 'order'; name: string; value: number; at: string }>
@@ -73,6 +74,53 @@ function KpiCard({
           {delta >= 0 ? '▲' : '▼'} {Math.abs(delta)}% vs période précédente
         </div>
       )}
+    </div>
+  )
+}
+
+function MonthGoal({ goal }: { goal: StatsData['monthGoal'] }) {
+  const pct = Math.min(100, goal.pct)
+  const reached = goal.reached
+  const remaining = Math.max(0, goal.goal - goal.revenue)
+  return (
+    <div
+      className={`rounded-xl border p-4 ${
+        reached ? 'bg-green-600 border-green-600 text-white' : 'bg-white border-gray-200'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div>
+          <div className={`text-xs uppercase tracking-wide ${reached ? 'text-green-100' : 'text-gray-500'}`}>
+            Objectif du mois — {goal.month}
+          </div>
+          <div className="mt-0.5 text-2xl font-bold">
+            {fmtMoney(goal.revenue)}{' '}
+            <span className={`text-sm font-normal ${reached ? 'text-green-100' : 'text-gray-400'}`}>
+              / {fmtMoney(goal.goal)}
+            </span>
+          </div>
+        </div>
+        <div className="text-right shrink-0">
+          {reached ? (
+            <span className="inline-flex items-center gap-1 bg-white/20 px-2.5 py-1 rounded-full text-sm font-semibold">
+              ✅ Atteint
+            </span>
+          ) : (
+            <span className="text-2xl font-bold text-gray-800">{goal.pct}%</span>
+          )}
+        </div>
+      </div>
+      <div className={`h-3 rounded-full overflow-hidden ${reached ? 'bg-white/25' : 'bg-gray-100'}`}>
+        <div
+          className={`h-full rounded-full ${reached ? 'bg-white' : 'bg-green-600'}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <div className={`mt-2 text-xs ${reached ? 'text-green-100' : 'text-gray-500'}`}>
+        {reached
+          ? '🎉 Objectif minimum du mois validé, bravo !'
+          : `Encore ${fmtMoney(remaining)} pour valider l'objectif`}
+      </div>
     </div>
   )
 }
@@ -282,6 +330,9 @@ export default function VueEnsemble() {
               <KpiCard label="Commandes reçues" value={fmtNum(data.kpis.orders.value)} delta={data.kpis.orders.deltaPct} />
               <KpiCard label="Taux de conversion" value={`${data.kpis.conversionRate.value}%`} delta={data.kpis.conversionRate.deltaPct} />
             </div>
+
+            {/* Objectif mensuel */}
+            {data.monthGoal && <MonthGoal goal={data.monthGoal} />}
 
             {/* KPIs secondaires */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

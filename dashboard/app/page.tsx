@@ -25,6 +25,7 @@ interface ConversationSummary {
   lastMessage: string
   lastMessageAt: string
   messageCount: number
+  hasOrder: boolean
 }
 
 // Composant qui gère les search params
@@ -52,6 +53,8 @@ function DashboardContent() {
   const [showSidebar, setShowSidebar] = useState(true)
   const [aiEnabled, setAiEnabled] = useState(true)
   const [togglingAi, setTogglingAi] = useState(false)
+  // Filtre liste : toutes les conversations, ou seulement celles sans commande
+  const [convFilter, setConvFilter] = useState<'all' | 'no-order'>('all')
 
   // Réf du téléphone sélectionné : ignorer les réponses fetch arrivées après
   // un changement de conversation (sinon les messages de l'ancienne s'affichent)
@@ -220,6 +223,11 @@ function DashboardContent() {
     setSelectedPhone(null)
   }
 
+  // Conversations « non abouties » = personne n'a passé de commande
+  const noOrderCount = conversations.filter((c) => !c.hasOrder).length
+  const visibleConversations =
+    convFilter === 'no-order' ? conversations.filter((c) => !c.hasOrder) : conversations
+
   return (
     <div className="flex h-screen">
       {/* Sidebar - Liste des conversations */}
@@ -261,16 +269,36 @@ function DashboardContent() {
           </div>
         </div>
 
+        {/* Filtres liste */}
+        <div className="flex gap-1 px-3 py-2 border-b bg-white">
+          <button
+            onClick={() => setConvFilter('all')}
+            className={`px-3 py-1 text-xs md:text-sm rounded-full transition-colors ${
+              convFilter === 'all' ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            Toutes ({conversations.length})
+          </button>
+          <button
+            onClick={() => setConvFilter('no-order')}
+            className={`px-3 py-1 text-xs md:text-sm rounded-full transition-colors ${
+              convFilter === 'no-order' ? 'bg-amber-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            Sans commande ({noOrderCount})
+          </button>
+        </div>
+
         {/* Liste des conversations */}
         <div className="flex-1 overflow-y-auto">
           {loading ? (
             <div className="p-4 text-center text-gray-500">Chargement...</div>
-          ) : conversations.length === 0 ? (
+          ) : visibleConversations.length === 0 ? (
             <div className="p-4 text-center text-gray-500">
-              Aucune conversation
+              {convFilter === 'no-order' ? 'Toutes les conversations ont abouti 🎉' : 'Aucune conversation'}
             </div>
           ) : (
-            conversations.map((conv) => (
+            visibleConversations.map((conv) => (
               <div
                 key={conv.customerPhone}
                 onClick={() => handleSelectPhone(conv.customerPhone)}
@@ -289,8 +317,13 @@ function DashboardContent() {
                 <div className="text-sm text-gray-500 truncate mt-1">
                   {conv.lastMessage}
                 </div>
-                <div className="text-xs text-gray-400 mt-1">
-                  {conv.messageCount} messages
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-xs text-gray-400">{conv.messageCount} messages</span>
+                  {conv.hasOrder ? (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-100 text-green-700">✅ Commande</span>
+                  ) : (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700">Sans commande</span>
+                  )}
                 </div>
               </div>
             ))

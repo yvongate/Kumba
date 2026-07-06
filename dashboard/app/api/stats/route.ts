@@ -5,6 +5,9 @@ export const dynamic = 'force-dynamic'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+// Objectif de CA mensuel minimum (FCFA). Surchargeable via variable d'env.
+const MONTHLY_GOAL = Number(process.env.MONTHLY_REVENUE_GOAL) || 200000
+
 function pctDelta(cur: number, prev: number): number {
   if (prev === 0) return cur > 0 ? 100 : 0
   return Math.round(((cur - prev) / prev) * 100)
@@ -100,6 +103,19 @@ export async function GET(request: NextRequest) {
     const convRateCur = conversationsCur > 0 ? (ordersCur.length / conversationsCur) * 100 : 0
     const convRatePrev = conversationsPrev > 0 ? (ordersPrev.length / conversationsPrev) * 100 : 0
 
+    // 3b) Objectif du MOIS calendaire courant (indépendant du sélecteur de
+    // période) : CA réalisé (commandes livrées) depuis le 1er du mois.
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+    const monthDelivered = await prisma.conversion.findMany({
+      where: {
+        eventName: 'InitiateCheckout',
+        deliveryStatus: 'delivered',
+        deliveredAt: { gte: startOfMonth },
+      },
+      select: { orderValue: true },
+    })
+    const monthRevenue = monthDelivered.reduce((t, o) => t + (o.orderValue || 0), 0)
+
     // 4) Série temporelle pour le graphique
     const chartDays = periodDays ?? 90
     const series: Array<{ date: string; revenue: number; orders: number }> = []
@@ -163,6 +179,13 @@ export async function GET(request: NextRequest) {
           value: deliveredCur.length > 0 ? Math.round(revenueCur / deliveredCur.length) : 0,
         },
         activeClients: { value: activePhones.size },
+      },
+      monthGoal: {
+        goal: MONTHLY_GOAL,
+        revenue: monthRevenue,
+        reached: monthRevenue >= MONTHLY_GOAL,
+        pct: MONTHLY_GOAL > 0 ? Math.round((monthRevenue / MONTHLY_GOAL) * 100) : 0,
+        month: startOfMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }),
       },
       funnel: {
         conversations: conversationsCur,
