@@ -48,6 +48,9 @@ export default function ClientsLivresPage() {
   const [filter, setFilter] = useState<'active' | 'inactive'>('active')
   const [togglingId, setTogglingId] = useState<number | null>(null)
 
+  // Raccourci : ouvrir directement un client si on arrive avec ?phone= (depuis une conversation)
+  const [pendingPhone, setPendingPhone] = useState<string | null>(null)
+
   // Relances
   const [relanceHistory, setRelanceHistory] = useState<Record<string, string | null>>({})
   const [relanceType, setRelanceType] = useState('nouvelles')
@@ -57,6 +60,23 @@ export default function ClientsLivresPage() {
   useEffect(() => {
     fetchClients()
   }, [filter])
+
+  // Lire ?phone= à l'arrivée (raccourci depuis une conversation)
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search).get('phone')
+    if (p) setPendingPhone(p)
+  }, [])
+
+  // Une fois les clients chargés, ouvrir automatiquement celui du ?phone=
+  useEffect(() => {
+    if (!pendingPhone || clients.length === 0) return
+    const match = clients.find((c) => c.phone === pendingPhone)
+    if (match) {
+      handleSelectClient(match)
+      setPendingPhone(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPhone, clients])
 
   async function fetchClients() {
     try {

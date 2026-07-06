@@ -245,12 +245,6 @@ function DashboardContent() {
                 Commandes
               </a>
               <a
-                href="/relances"
-                className="px-2 md:px-3 py-1 bg-purple-600 text-white text-xs md:text-sm rounded hover:bg-purple-700"
-              >
-                Relances
-              </a>
-              <a
                 href="/clients-livres"
                 className="px-2 md:px-3 py-1 bg-emerald-600 text-white text-xs md:text-sm rounded hover:bg-emerald-700"
               >
@@ -329,20 +323,32 @@ function DashboardContent() {
                 </div>
               </div>
 
-              {/* Toggle IA */}
-              <button
-                onClick={toggleAi}
-                disabled={togglingAi}
-                className={`flex items-center gap-1 md:gap-2 px-2 md:px-3 py-1 md:py-1.5 rounded-full text-xs md:text-sm font-medium transition-colors ${
-                  aiEnabled
-                    ? 'bg-green-100 text-green-700 hover:bg-green-200'
-                    : 'bg-orange-100 text-orange-700 hover:bg-orange-200'
-                } disabled:opacity-50`}
-              >
-                <span className="text-base">{aiEnabled ? '🤖' : '👤'}</span>
-                <span className="hidden sm:inline">{aiEnabled ? 'IA ON' : 'IA OFF'}</span>
-                <span className="sm:hidden">{aiEnabled ? 'ON' : 'OFF'}</span>
-              </button>
+              <div className="flex items-center gap-1 md:gap-2">
+                {/* Raccourci : ouvrir la fiche relance de ce client (Clients Livrés) */}
+                <a
+                  href={`/clients-livres?phone=${encodeURIComponent(selectedPhone)}`}
+                  title="Ouvrir la fiche client pour relancer"
+                  className="flex items-center gap-1 px-2 md:px-3 py-1 md:py-1.5 rounded-full text-xs md:text-sm font-medium bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
+                >
+                  <span className="text-base">📋</span>
+                  <span className="hidden sm:inline">Relancer</span>
+                </a>
+
+                {/* Toggle IA */}
+                <button
+                  onClick={toggleAi}
+                  disabled={togglingAi}
+                  className={`flex items-center gap-1 md:gap-2 px-2 md:px-3 py-1 md:py-1.5 rounded-full text-xs md:text-sm font-medium transition-colors ${
+                    aiEnabled
+                      ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                      : 'bg-orange-100 text-orange-700 hover:bg-orange-200'
+                  } disabled:opacity-50`}
+                >
+                  <span className="text-base">{aiEnabled ? '🤖' : '👤'}</span>
+                  <span className="hidden sm:inline">{aiEnabled ? 'IA ON' : 'IA OFF'}</span>
+                  <span className="sm:hidden">{aiEnabled ? 'ON' : 'OFF'}</span>
+                </button>
+              </div>
             </div>
 
             {/* Messages */}

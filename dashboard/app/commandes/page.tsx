@@ -245,9 +245,6 @@ export default function CommandesPage() {
               >
                 {exporting ? '...' : 'Tout re-télécharger'}
               </button>
-              <Link href="/relances" className="text-purple-600 hover:text-purple-800 text-sm">
-                Relances
-              </Link>
               <Link href="/" className="text-green-600 hover:text-green-800 text-sm">
                 Conversations
               </Link>

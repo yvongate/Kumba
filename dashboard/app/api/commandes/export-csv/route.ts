@@ -67,8 +67,13 @@ export async function POST(request: NextRequest) {
     // Transaction : selection + marquage atomiques. Deux exports concurrents
     // recuperaient les MEMES lignes (double upload Meta) sans cette garde.
     const conversions = await prisma.$transaction(async (tx) => {
+      // On n'exporte QUE les vraies ventes (Purchase). Les InitiateCheckout
+      // restent en base (utiles pour le funnel/les stats) mais ne partent pas
+      // vers Meta : l'upload manuel ne sert qu'à optimiser sur les achats.
       const rows = await tx.conversion.findMany({
-        where: exportAll ? {} : { exportedAt: null },
+        where: exportAll
+          ? { eventName: 'Purchase' }
+          : { eventName: 'Purchase', exportedAt: null },
         orderBy: {
           createdAt: 'asc',
         },

@@ -250,7 +250,6 @@ export default function VueEnsemble() {
           <div className="flex flex-wrap gap-1 md:gap-2">
             <a href="/" className="px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded hover:bg-gray-200">Messages</a>
             <a href="/commandes" className="px-3 py-1 bg-green-600 text-white text-sm rounded hover:bg-green-700">Commandes</a>
-            <a href="/relances" className="px-3 py-1 bg-purple-600 text-white text-sm rounded hover:bg-purple-700">Relances</a>
             <a href="/clients-livres" className="px-3 py-1 bg-emerald-600 text-white text-sm rounded hover:bg-emerald-700">Livrés</a>
             <button onClick={handleLogout} className="px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700">Déco</button>
           </div>

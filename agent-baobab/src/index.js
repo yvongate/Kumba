@@ -173,47 +173,6 @@ app.post('/api/send-manual', requireInternalKey, async (req, res) => {
   }
 });
 
-// POST /api/follow-up - Envoyer une relance à un client
-app.post('/api/follow-up', requireInternalKey, async (req, res) => {
-  try {
-    const { phone, conversionId } = req.body;
-
-    // Prisma exige un Int : valider le type AVANT tout envoi (un id invalide
-    // faisait échouer l'écriture DB après l'envoi WhatsApp → double envoi au retry)
-    const id = Number(conversionId);
-    if (!phone || !Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ error: 'Phone et conversionId (entier) requis' });
-    }
-
-    const { sendFollowUp } = await import('./followUpHandler.js');
-    const result = await sendFollowUp(phone, id);
-
-    res.json(result);
-  } catch (error) {
-    console.error('❌ Erreur relance:', error);
-    res.status(500).json({ error: 'Erreur serveur', details: error.message });
-  }
-});
-
-// POST /api/follow-up/bulk - Envoyer des relances à plusieurs clients
-app.post('/api/follow-up/bulk', requireInternalKey, async (req, res) => {
-  try {
-    const { clients } = req.body;
-
-    if (!clients || !Array.isArray(clients) || clients.length === 0) {
-      return res.status(400).json({ error: 'Liste de clients requise' });
-    }
-
-    const { sendBulkFollowUp } = await import('./followUpHandler.js');
-    const result = await sendBulkFollowUp(clients);
-
-    res.json(result);
-  } catch (error) {
-    console.error('❌ Erreur relances bulk:', error);
-    res.status(500).json({ error: 'Erreur serveur', details: error.message });
-  }
-});
-
 // POST /api/relance - Relance texte (ou média par lien) à un client
 app.post('/api/relance', requireInternalKey, async (req, res) => {
   try {
