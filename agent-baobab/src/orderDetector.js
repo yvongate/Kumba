@@ -24,6 +24,7 @@ IMPORTANT :
 - Si le client dit "je vais réfléchir", "je reviens", "plus tard" → commande NON complète
 - Si une des 3 infos (nom, adresse, téléphone) manque → commande NON complète
 - Si le client pose juste des questions → commande NON complète
+- ⚠️ RÈGLE DE CONFIRMATION : même si les 3 infos sont présentes, la commande n'est complète QUE SI le client a EXPLICITEMENT CONFIRMÉ après le récapitulatif de Kumba (il a répondu "oui", "c'est bon", "je confirme", "d'accord" APRÈS que Kumba ait récapitulé la commande). Si les infos sont là mais que le client n'a PAS encore validé le récap → isComplete = FALSE. Ne jamais valider une commande juste parce que le client vient de donner son numéro.
 
 Réponds UNIQUEMENT avec un JSON dans ce format exact :
 {

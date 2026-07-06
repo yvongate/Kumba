@@ -119,35 +119,36 @@ function maskPhone(phone) {
 function calculateRealisticDelay(clientMessage, response, context = {}) {
   const { isFirstContact = false, isCollecting = false } = context;
 
-  // Temps de lecture du message client (environ 200ms par mot)
+  // Temps de lecture du message client
   const clientWords = clientMessage.split(/\s+/).length;
-  const readingTime = Math.min(clientWords * 200, 2000); // Max 2 sec de lecture
+  const readingTime = Math.min(clientWords * 300, 3000); // Max 3 sec de lecture
 
   // Temps de "réflexion" selon l'étape de la conversation :
-  // - collecte de commande : conseillère concentrée, réponses vives (0.5-1.5s)
-  // - premier contact : elle "découvre" le message, un peu plus lent (4-8s)
-  // - conversation normale : 2-4s
+  // - collecte de commande : conseillère concentrée, réponses vives
+  // - premier contact : elle "découvre" le message
+  // - conversation normale : posé, comme une vraie personne occupée
   let thinkingTime;
   if (isCollecting) {
     thinkingTime = 500 + Math.random() * 1000;
   } else if (isFirstContact) {
-    thinkingTime = 4000 + Math.random() * 4000;
+    thinkingTime = 6000 + Math.random() * 4000;
   } else {
-    thinkingTime = 2000 + Math.random() * 2000;
+    thinkingTime = 10000 + Math.random() * 6000;
   }
 
-  // Temps de frappe (environ 30ms par caractère, mais plafonné)
+  // Temps de frappe (proportionnel à la longueur de la réponse : un long
+  // message prend plus de temps à écrire, comme un humain)
   const responseLength = response.length;
-  const typingTime = Math.min(responseLength * 30, 4000); // Max 4 sec de frappe
+  const typingTime = Math.min(responseLength * 55, 25000); // jusqu'à 25 sec pour un long message
 
-  // Total avec variation aléatoire (+/- 20%)
+  // Total avec variation aléatoire
   const baseDelay = readingTime + thinkingTime + typingTime;
-  const variation = baseDelay * (0.8 + Math.random() * 0.4);
+  const variation = baseDelay * (0.85 + Math.random() * 0.3);
 
   // Bornes selon l'étape
-  if (isCollecting) return Math.max(2000, Math.min(Math.round(variation), 5000)); // 2-5s
-  if (isFirstContact) return Math.max(5000, Math.min(Math.round(variation), 15000)); // 5-15s
-  return Math.max(3000, Math.min(Math.round(variation), 10000)); // 3-10s
+  if (isCollecting) return Math.max(2000, Math.min(Math.round(variation), 6000)); // 2-6s (vif)
+  if (isFirstContact) return Math.max(10000, Math.min(Math.round(variation), 25000)); // 10-25s
+  return Math.max(20000, Math.min(Math.round(variation), 45000)); // 20-45s (posé, + long si message long)
 }
 
 /**
