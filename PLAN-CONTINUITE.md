@@ -32,14 +32,17 @@ Le numéro est remplaçable. La base, elle, est irremplaçable → la protéger 
 ## 2. PRÉPARER (à faire une fois — dès l'achat de la puce)
 
 - [ ] **Acheter une 2ᵉ puce** (SIM locale, quelques milliers de FCFA)
-- [ ] **L'ajouter au MÊME compte WhatsApp Business (WABA)** dans Meta Business Manager
-  → Business Manager → WhatsApp Manager → "Ajouter un numéro de téléphone" → vérification SMS
-  → Sur le même WABA : **les 4 templates approuvés restent valables** pour ce numéro
-- [ ] Noter ici le `PHONE_NUMBER_ID` du numéro de secours : `________________`
+- [x] **L'ajouter au MÊME compte WhatsApp Business (WABA)** ✅ confirmé via l'API Graph
+  (2026-07-06) : `+225 09 86 28 36`, nom vérifié "Monbao2", code VERIFIED, mode LIVE.
+  → Sur le même WABA : **les 4 templates approuvés + `changement_numero` restent valables** pour ce numéro
+- [x] Noter ici le `PHONE_NUMBER_ID` du numéro de secours : `1236530169539246`
+  → Numéro réel : `+225 07 09 86 28 36`
 - [ ] Le laisser DORMIR (ne pas envoyer depuis ce numéro) — c'est une roue de secours
-- [ ] **Vérifier le type de token** : Meta Business Manager → Utilisateurs système → le token
-      doit être un **token System User permanent** (pas un token temporaire 60 jours).
-      Si temporaire → en générer un permanent et remplacer `WHATSAPP_ACCESS_TOKEN` sur Render.
+- [x] **Vérifier le type de token** : ✅ confirmé via l'API Graph (`debug_token`, 2026-07-06) —
+      `SYSTEM_USER`, permanent (`expires_at: 0`), valide, scopes WhatsApp + Ads complets.
+- [x] **Template `changement_numero`** (catégorie Marketing) : texte avec le numéro en dur
+      (`+225 07 09 86 28 36`), **✅ approuvé par Meta** (2026-07-06). Reste prêt/dormant
+      jusqu'au jour J → déclenchement via `scripts/notify-number-change.js`.
 - [ ] (Recommandé) **Vérification Meta Business** (badge entreprise) : augmente les limites
       d'envoi et la résilience du compte
 
@@ -59,9 +62,10 @@ Le numéro est remplaçable. La base, elle, est irremplaçable → la protéger 
    ```
    → coller les nouveaux IDs dans `src/config/testimonialVideos.json` → commit + push
 4. **Publicités Facebook** : éditer les pubs Click-to-WhatsApp → pointer vers le nouveau numéro
-5. **Prévenir les clients actifs** : campagne template depuis le nouveau numéro
-   ("Bonjour, c'est Kumba de Mon Bao 😊 Nous avons changé de numéro, enregistrez celui-ci")
-   → la liste des clients est dans le dashboard (Clients Livrés → Tout re-télécharger)
+5. **Prévenir les clients actifs** : template `changement_numero` (catégorie Marketing,
+   déjà préparé/approuvé à l'avance — texte inclut le numéro en dur, pas de variable),
+   envoyé en masse **depuis le nouveau numéro** via `node scripts/notify-number-change.js`
+   → la liste des clients vient de la base (tous les numéros ayant écrit à Kumba)
 6. **Tester** : s'envoyer un message, vérifier la réponse de Kumba + le dashboard
 
 ## 4. SAUVEGARDES (à vérifier tous les mois)
