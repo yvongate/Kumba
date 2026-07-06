@@ -7,6 +7,7 @@ import { dirname, join } from 'path';
 import { config } from './config.js';
 import { verifyWebhook, handleIncomingMessage } from './webhookHandler.js';
 import { startQualityMonitoring } from './qualityMonitor.js';
+import { startAutoRelance } from './autoRelance.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -301,4 +302,7 @@ app.listen(PORT, () => {
 
   // Surveillance de la note qualité WhatsApp (alerte Telegram si dégradée)
   startQualityMonitoring();
+
+  // Relance automatique des conversations actives qui se sont arrêtées
+  startAutoRelance();
 });
