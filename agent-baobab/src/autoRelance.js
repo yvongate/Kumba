@@ -5,14 +5,16 @@
  * - Max 3 relances par conversation (depuis le dernier message du client), une toutes les 6h.
  * - Jamais entre 22h et 7h (heure Côte d'Ivoire = UTC).
  * - Jamais un client qui a demandé l'arrêt (opt-out) ou dont l'IA est désactivée.
- * - Message personnalisé par Claude, dans le bon persona (Kumba vente OU conseiller bien-être).
+ * - UNIQUEMENT les prospects sans commande : commande en attente ou client livré
+ *   actif → exclu (le suivi post-vente passe par le module manuel Clients Livrés).
+ * - Message personnalisé par Claude (persona Kumba).
  */
 
 import prisma from './database/prismaClient.js';
 import { sendWhatsAppMessage } from './whatsappClient.js';
 import { sendMessageToClaude } from './claudeClient.js';
 import { getConversationHistory, isAiEnabled } from './database/conversationsRepository.js';
-import { isPostSaleActiveClient } from './database/conversionsRepository.js';
+import { isPostSaleActiveClient, hasRecentPendingOrder } from './database/conversionsRepository.js';
 
 const CHECK_INTERVAL_MS = 30 * 60 * 1000;      // vérifie toutes les 30 min
 const RELANCE_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6h entre deux relances
@@ -55,6 +57,14 @@ async function runAutoRelanceCheck() {
         });
         if (lastMsg && isOptOut(lastMsg.content)) continue;
 
+        // La relance auto ne concerne QUE les prospects qui n'ont PAS encore commandé.
+        // - Commande en attente de livraison → il a commandé, la conversation s'arrête
+        //   naturellement, rien à relancer.
+        // - Client livré et actif (suivi conseiller) → pas de relance auto non plus,
+        //   le suivi se fait via le module manuel Clients Livrés.
+        if (await hasRecentPendingOrder(phone)) continue;
+        if (await isPostSaleActiveClient(phone)) continue;
+
         // Relances auto déjà envoyées DEPUIS le dernier message client
         const autoRelances = await prisma.relance.findMany({
           where: { customerPhone: phone, type: 'auto', sentAt: { gt: lastUser } },
@@ -66,8 +76,9 @@ async function runAutoRelanceCheck() {
           continue;
         }
 
-        // Générer un message de reprise, dans le bon persona, sans forcer
-        const persona = (await isPostSaleActiveClient(phone)) ? 'conseiller' : 'kumba';
+        // Générer un message de reprise, sans forcer. Seuls les prospects arrivent
+        // ici (les clients livrés actifs sont exclus plus haut) → toujours Kumba.
+        const persona = 'kumba';
         const history = await getConversationHistory(phone);
         const instruction =
           "(Message système : le client n'a pas répondu depuis quelques heures. " +

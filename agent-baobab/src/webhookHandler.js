@@ -4,7 +4,7 @@ import { getTestimonial } from './config/testimonialVideos.js';
 import { detectOrder, shouldCheckForOrder } from './orderDetector.js';
 import { forwardOrderToYvon } from './orderForwarder.js';
 import { registerPendingOrder } from './purchaseTracker.js';
-import { saveInitiateCheckout, hasRecentPendingOrder, markClientInactive, isPostSaleActiveClient } from './database/conversionsRepository.js';
+import { saveInitiateCheckout, hasRecentPendingOrder, hasVeryRecentOrder, markClientInactive, isPostSaleActiveClient } from './database/conversionsRepository.js';
 import { saveMessage, getConversationHistory as getConversationFromDB, isAiEnabled } from './database/conversationsRepository.js';
 import { LRUCache } from 'lru-cache';
 
@@ -355,8 +355,12 @@ export async function handleIncomingMessage(body) {
         console.log('📦 COMMANDE DÉTECTÉE !');
 
         // Dé-dup fiable (survit au redémarrage) : si une commande récente non livrée
-        // existe déjà pour ce numéro, on évite le doublon.
-        const dejaEnregistree = await hasRecentPendingOrder(from);
+        // existe déjà pour ce numéro, on évite le doublon. On bloque AUSSI toute
+        // commande enregistrée dans les dernières 48h quel que soit son statut :
+        // une commande marquée livrée/annulée le jour même + un simple "ok merci"
+        // du client re-déclenchait la MÊME commande depuis l'historique (faux doublon
+        // + fausse notif Telegram).
+        const dejaEnregistree = (await hasRecentPendingOrder(from)) || (await hasVeryRecentOrder(from));
 
         if (dejaEnregistree) {
           ordersDetectedCache.set(from, true);

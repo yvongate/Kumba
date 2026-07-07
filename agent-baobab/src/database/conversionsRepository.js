@@ -137,6 +137,29 @@ export async function hasRecentPendingOrder(customerPhone) {
 }
 
 /**
+ * Une commande (quel que soit son statut) a-t-elle été enregistrée très récemment ?
+ * Garde anti-doublon complémentaire de hasRecentPendingOrder : si la commande vient
+ * d'être marquée livrée/annulée (test, livraison express), une simple réponse du
+ * client ("ok", "merci") ne doit PAS re-déclencher la même commande depuis l'historique.
+ * @param {string} customerPhone - Numéro WhatsApp du client
+ * @returns {Promise<boolean>}
+ */
+export async function hasVeryRecentOrder(customerPhone) {
+  const since = new Date(Date.now() - 48 * 60 * 60 * 1000); // 48h
+
+  const existing = await prisma.conversion.findFirst({
+    where: {
+      customerPhoneRaw: customerPhone,
+      eventName: 'InitiateCheckout',
+      createdAt: { gte: since },
+    },
+    select: { id: true },
+  });
+
+  return !!existing;
+}
+
+/**
  * Le client est-il en phase APRÈS-VENTE active ? (→ persona conseiller bien-être)
  * Vrai si le client a une commande LIVRÉE et est marqué ACTIF (toggle dashboard).
  * Sinon (prospect, ou repassé inactif) → persona Kumba (vendeuse).
