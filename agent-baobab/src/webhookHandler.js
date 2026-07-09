@@ -426,6 +426,18 @@ export async function getConversationHistory(phoneNumber) {
 }
 
 /**
+ * Invalider le cache mémoire de l'historique pour un numéro.
+ * À appeler quand un message est écrit en base HORS du flux webhook
+ * (relance auto, passation Konan) : sans ça, le prochain message entrant
+ * lirait un historique périmé et l'agent pourrait répéter ce qu'il vient
+ * de dire (ex : Konan qui se re-présente).
+ * @param {string} phoneNumber - Numero de telephone
+ */
+export function invalidateConversationCache(phoneNumber) {
+  conversationsCache.delete(phoneNumber);
+}
+
+/**
  * Reinitialiser une conversation
  * @param {string} phoneNumber - Numero de telephone
  */

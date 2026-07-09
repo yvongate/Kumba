@@ -16,6 +16,7 @@ import { sendWhatsAppMessage } from './whatsappClient.js';
 import { sendMessageToClaude } from './claudeClient.js';
 import { getConversationHistory, isAiEnabled } from './database/conversationsRepository.js';
 import { isPostSaleActiveClient, hasRecentPendingOrder, isMarkedInactive } from './database/conversionsRepository.js';
+import { invalidateConversationCache } from './webhookHandler.js';
 
 const CHECK_INTERVAL_MS = 30 * 60 * 1000;      // vérifie toutes les 30 min
 const RELANCE_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6h entre deux relances
@@ -102,6 +103,8 @@ async function runAutoRelanceCheck() {
         await prisma.relance.create({
           data: { customerPhone: phone, type: 'auto', channel: 'session' },
         });
+        // Historique modifié hors webhook → invalider le cache pour la prochaine réponse
+        invalidateConversationCache(phone);
         console.log(`🔄 Relance auto envoyée à ${phone.slice(-4)} (${autoRelances.length + 1}/${MAX_RELANCES}, ${persona})`);
       } catch (e) {
         console.error(`⚠️ Relance auto échouée (${phone?.slice(-4)}):`, e.message);

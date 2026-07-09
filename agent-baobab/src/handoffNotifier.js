@@ -17,6 +17,7 @@ import {
   isWindowOpen,
 } from './database/conversationsRepository.js';
 import { isPostSaleActiveClient } from './database/conversionsRepository.js';
+import { invalidateConversationCache } from './webhookHandler.js';
 
 const HANDOFF_TYPE = 'handoff';
 
@@ -69,6 +70,11 @@ export async function notifyHandoff(phone) {
   await prisma.relance.create({
     data: { customerPhone: phone, type: HANDOFF_TYPE, channel: 'session' },
   });
+
+  // Le message vient d'être ajouté en base : vider le cache du webhook pour que
+  // le prochain message du client parte d'un historique à jour (sinon Konan,
+  // ne "voyant" pas sa présentation, se re-présenterait).
+  invalidateConversationCache(phone);
 
   console.log(`🤝 Message de passation (Konan) envoyé à ${phone.slice(-4)}`);
   return { sent: true };
