@@ -160,6 +160,24 @@ export async function hasVeryRecentOrder(customerPhone) {
 }
 
 /**
+ * Le client a-t-il été explicitement marqué INACTIF (toggle dashboard Clients
+ * Livrés, ou opt-out) ? "Inactif" = "plus à suivre" : ni relance de prospection,
+ * ni suivi conseiller. On regarde la commande la PLUS RÉCEMMENT mise à jour :
+ * si le client recommande après avoir été marqué inactif, la nouvelle commande
+ * est active par défaut et redevient prioritaire (il s'est réengagé).
+ * @param {string} customerPhone - Numéro WhatsApp du client
+ * @returns {Promise<boolean>}
+ */
+export async function isMarkedInactive(customerPhone) {
+  const latest = await prisma.conversion.findFirst({
+    where: { customerPhoneRaw: customerPhone },
+    orderBy: { updatedAt: 'desc' },
+    select: { isActive: true },
+  });
+  return latest ? !latest.isActive : false;
+}
+
+/**
  * Le client est-il en phase APRÈS-VENTE active ? (→ persona conseiller bien-être)
  * Vrai si le client a une commande LIVRÉE et est marqué ACTIF (toggle dashboard).
  * Sinon (prospect, ou repassé inactif) → persona Kumba (vendeuse).

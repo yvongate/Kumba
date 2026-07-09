@@ -5,8 +5,9 @@
  * - Max 3 relances par conversation (depuis le dernier message du client), une toutes les 6h.
  * - Jamais entre 22h et 7h (heure Côte d'Ivoire = UTC).
  * - Jamais un client qui a demandé l'arrêt (opt-out) ou dont l'IA est désactivée.
- * - UNIQUEMENT les prospects sans commande : commande en attente ou client livré
- *   actif → exclu (le suivi post-vente passe par le module manuel Clients Livrés).
+ * - UNIQUEMENT les prospects sans commande : commande en attente, client livré
+ *   actif, ou client marqué inactif → exclu (le suivi post-vente passe par le
+ *   module manuel Clients Livrés ; "inactif" = plus jamais relancé auto).
  * - Message personnalisé par Claude (persona Kumba).
  */
 
@@ -14,7 +15,7 @@ import prisma from './database/prismaClient.js';
 import { sendWhatsAppMessage } from './whatsappClient.js';
 import { sendMessageToClaude } from './claudeClient.js';
 import { getConversationHistory, isAiEnabled } from './database/conversationsRepository.js';
-import { isPostSaleActiveClient, hasRecentPendingOrder } from './database/conversionsRepository.js';
+import { isPostSaleActiveClient, hasRecentPendingOrder, isMarkedInactive } from './database/conversionsRepository.js';
 
 const CHECK_INTERVAL_MS = 30 * 60 * 1000;      // vérifie toutes les 30 min
 const RELANCE_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6h entre deux relances
@@ -62,8 +63,12 @@ async function runAutoRelanceCheck() {
         //   naturellement, rien à relancer.
         // - Client livré et actif (suivi conseiller) → pas de relance auto non plus,
         //   le suivi se fait via le module manuel Clients Livrés.
+        // - Client marqué INACTIF (toggle dashboard ou opt-out) → "plus à suivre",
+        //   ne redevient JAMAIS un prospect à relancer juste parce qu'il est aussi
+        //   silencieux depuis 6h.
         if (await hasRecentPendingOrder(phone)) continue;
         if (await isPostSaleActiveClient(phone)) continue;
+        if (await isMarkedInactive(phone)) continue;
 
         // Relances auto déjà envoyées DEPUIS le dernier message client
         const autoRelances = await prisma.relance.findMany({
