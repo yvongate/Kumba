@@ -221,6 +221,27 @@ app.post('/api/relance/media', requireInternalKey, express.raw({ type: () => tru
   }
 });
 
+// POST /api/handoff-notify - Message de passation Konan (déclenché par "marquer livré")
+// Envoie immédiatement SI la fenêtre 24h est ouverte ; sinon ne fait rien
+// (Konan se présentera normalement au prochain message du client).
+app.post('/api/handoff-notify', requireInternalKey, async (req, res) => {
+  try {
+    const { phone } = req.body;
+
+    if (!phone) {
+      return res.status(400).json({ error: 'phone requis' });
+    }
+
+    const { notifyHandoff } = await import('./handoffNotifier.js');
+    const result = await notifyHandoff(phone);
+
+    res.json(result);
+  } catch (error) {
+    console.error('❌ Erreur handoff-notify:', error);
+    res.status(500).json({ error: error.message || 'Erreur serveur' });
+  }
+});
+
 // GET /api/relance/history?phone= - Historique des relances par type
 app.get('/api/relance/history', requireInternalKey, async (req, res) => {
   try {

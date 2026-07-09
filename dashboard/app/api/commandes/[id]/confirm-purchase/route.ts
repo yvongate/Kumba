@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { backendFetch } from '@/lib/backend'
 
 // Désactiver le cache
 export const dynamic = 'force-dynamic'
@@ -108,6 +109,21 @@ export async function POST(
     }
 
     // Le Purchase sera exporté via CSV (upload manuel sur Facebook)
+
+    // Passation Konan : best-effort, ne doit jamais faire échouer la confirmation
+    // de livraison elle-même. N'envoie que si la fenêtre 24h est ouverte ;
+    // sinon Konan se présentera normalement au prochain message du client.
+    if (result.updatedCheckout?.customerPhoneRaw) {
+      try {
+        await backendFetch('/api/handoff-notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: result.updatedCheckout.customerPhoneRaw }),
+        })
+      } catch (handoffError) {
+        console.error('⚠️ Notif passation Konan échouée (non-bloquant):', handoffError)
+      }
+    }
 
     return NextResponse.json({
       success: true,
