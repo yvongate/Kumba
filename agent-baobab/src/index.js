@@ -168,6 +168,10 @@ app.post('/api/send-manual', requireInternalKey, async (req, res) => {
 
     res.json({ success: true, message: 'Message envoyé' });
   } catch (error) {
+    // Fenêtre 24h fermée : ce n'est pas une panne serveur, on le signale clairement
+    if (error.code === 'WINDOW_CLOSED') {
+      return res.status(409).json({ error: error.message, code: 'WINDOW_CLOSED' });
+    }
     console.error('❌ Erreur envoi manuel:', error);
     res.status(500).json({ error: 'Erreur serveur' });
   }

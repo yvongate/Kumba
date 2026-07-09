@@ -192,7 +192,11 @@ function DashboardContent() {
       })
 
       if (!res.ok) {
-        throw new Error('Erreur envoi')
+        // Message précis du backend (ex: fenêtre 24h fermée) plutôt qu'une
+        // alerte générique. On NE vide PAS le champ : le texte est récupérable.
+        const data = await res.json().catch(() => ({}))
+        alert(data.error || 'Erreur lors de l\'envoi du message')
+        return
       }
 
       // Recharger les messages pour voir le nouveau message

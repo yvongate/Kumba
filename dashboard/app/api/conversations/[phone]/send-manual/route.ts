@@ -36,11 +36,16 @@ export async function POST(
       }),
     })
 
-    if (!response.ok) {
-      throw new Error(`Backend error: ${response.statusText}`)
-    }
+    const data = await response.json().catch(() => ({}))
 
-    const data = await response.json()
+    // Faire remonter l'erreur du backend telle quelle (ex: fenêtre 24h fermée)
+    // au lieu de tout aplatir en "Erreur serveur" générique.
+    if (!response.ok) {
+      return NextResponse.json(
+        { error: data.error || 'Erreur lors de l\'envoi du message', code: data.code },
+        { status: response.status }
+      )
+    }
 
     return NextResponse.json({
       success: true,
