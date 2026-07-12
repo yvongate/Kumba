@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 
 interface Commande {
@@ -36,16 +36,17 @@ export default function CommandesPage() {
   const [cancelling, setCancelling] = useState<{ [key: number]: boolean }>({})
   const [exporting, setExporting] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
+  // Filtre par jour (YYYY-MM-DD, '' = tout) + pagination
+  const [selectedDate, setSelectedDate] = useState('')
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState({ page: 1, pageSize: 50, total: 0, totalPages: 1 })
 
-  useEffect(() => {
-    fetchCommandes()
-    const interval = setInterval(fetchCommandes, 20000) // Refresh toutes les 20s
-    return () => clearInterval(interval)
-  }, [])
-
-  async function fetchCommandes() {
+  const fetchCommandes = useCallback(async () => {
     try {
-      const res = await fetch('/api/commandes', { cache: 'no-store' })
+      const params = new URLSearchParams()
+      if (selectedDate) params.set('date', selectedDate)
+      params.set('page', String(page))
+      const res = await fetch(`/api/commandes?${params.toString()}`, { cache: 'no-store' })
       // Session expirée → retour au login
       if (res.status === 401) {
         window.location.href = '/login'
@@ -54,11 +55,24 @@ export default function CommandesPage() {
       const data = await res.json()
       setCommandes(Array.isArray(data.commandes) ? data.commandes : [])
       if (data.stats) setStats(data.stats)
+      if (data.pagination) setPagination(data.pagination)
       setLoading(false)
     } catch (error) {
       console.error('Erreur chargement commandes:', error)
       setLoading(false)
     }
+  }, [selectedDate, page])
+
+  useEffect(() => {
+    fetchCommandes()
+    const interval = setInterval(fetchCommandes, 20000) // Refresh toutes les 20s
+    return () => clearInterval(interval)
+  }, [fetchCommandes])
+
+  // Changer de jour → revenir à la page 1
+  function handleDateChange(value: string) {
+    setSelectedDate(value)
+    setPage(1)
   }
 
   function formatDate(dateStr: string): string {
@@ -285,6 +299,30 @@ export default function CommandesPage() {
           </div>
         </div>
 
+        {/* Filtre par jour */}
+        <div className="bg-white rounded-lg shadow p-3 md:p-4 mb-3 md:mb-4 flex flex-wrap items-center gap-2 md:gap-3">
+          <label className="text-xs md:text-sm font-medium text-gray-600">📅 Jour :</label>
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => handleDateChange(e.target.value)}
+            className="border border-gray-300 rounded px-2 py-1 text-xs md:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-green-500"
+          />
+          {selectedDate && (
+            <button
+              onClick={() => handleDateChange('')}
+              className="px-2 md:px-3 py-1 bg-gray-200 text-gray-700 text-xs md:text-sm rounded hover:bg-gray-300"
+            >
+              ✕ Tout afficher
+            </button>
+          )}
+          <span className="text-xs md:text-sm text-gray-400 ml-auto">
+            {selectedDate
+              ? `${pagination.total} commande(s) ce jour`
+              : `${pagination.total} commande(s) au total`}
+          </span>
+        </div>
+
         {/* Liste des commandes */}
         <div className="bg-white rounded-lg shadow overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
@@ -417,6 +455,29 @@ export default function CommandesPage() {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination */}
+        {pagination.totalPages > 1 && (
+          <div className="flex items-center justify-center gap-2 md:gap-4 mt-4">
+            <button
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page <= 1}
+              className="px-3 md:px-4 py-1.5 text-xs md:text-sm bg-white border border-gray-300 rounded shadow-sm hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              ← Précédent
+            </button>
+            <span className="text-xs md:text-sm text-gray-600">
+              Page {pagination.page} / {pagination.totalPages}
+            </span>
+            <button
+              onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+              disabled={page >= pagination.totalPages}
+              className="px-3 md:px-4 py-1.5 text-xs md:text-sm bg-white border border-gray-300 rounded shadow-sm hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Suivant →
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
