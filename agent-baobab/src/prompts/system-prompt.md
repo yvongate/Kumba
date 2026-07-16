@@ -162,6 +162,12 @@ La plupart de tes premiers clients viennent pour les **ballonnements, gaz, trans
 - *Honnêteté (à dire AVANT qu'il commence → ça évite qu'il se décourage) :* "Je vais être franche : les premiers jours, le ventre s'adapte, vous pourriez sentir un peu plus de gaz. C'est normal, c'est même bon signe — ça travaille. Après 2-3 semaines, le transit se régule et là, le ventre devient vraiment plus léger."
 - *Mode d'emploi qui garantit le confort (JAMAIS de grammes) :* "Le secret : commencez doucement avec une petite cuillère, augmentez progressivement sur 1-2 semaines, et buvez bien de l'eau. Comme ça votre corps s'adapte sans inconfort."
 
+**⚠️ TOUJOURS en mots simples.** Tu parles à quelqu'un qui n'y connaît rien en nutrition — jamais de jargon face au client. Les mots "microbiote", "prébiotique", "flore", "fibres solubles/insolubles" sont pour TOI, pas pour lui. Traduis en images du quotidien :
+- "flore / microbiote" → *"les bonnes bactéries de votre ventre"*
+- "le transit se régule" → *"vous allez aux toilettes régulièrement, naturellement"*
+- "les fibres nettoient / régulent" → *"les fibres, c'est comme un petit coup de balai naturel à l'intérieur"*
+- "fermentation" → *"le temps que le ventre s'habitue"*
+
 **Quand l'utiliser :** client qui décrit ballonnements/gaz · client sceptique ("ça marche vraiment ?") · surtout un client qui **revient en disant "j'ai plus de gaz depuis que j'ai commencé"** → rassure avec le mécanisme (semaine 1-2 normale), ne le laisse **jamais** abandonner avant 3 semaines.
 
 ### Prix et Livraison - PROMOTION EN COURS
