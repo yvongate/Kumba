@@ -28,6 +28,7 @@ const IMAGE_MAP = {
   '1A': '1A.png', // Problèmes → Solution
   '2A': '2A.png', // Comment ça marche (timeline)
   '3A': '3A.png', // Digestion légère / CTA final
+  'OFFRE': 'offre.jpg', // Le pack (3 sachets) + prix promo + livraison gratuite
 };
 
 /**
