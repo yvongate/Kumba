@@ -82,6 +82,8 @@ export async function POST(
           customerName: initiateCheckout.customerName,
           deliveryAddress: initiateCheckout.deliveryAddress,
           deliveryPhone: initiateCheckout.deliveryPhone,
+          deliveryZone: initiateCheckout.deliveryZone,
+          deliveryFee: initiateCheckout.deliveryFee,
           orderValue: initiateCheckout.orderValue,
           orderQuantity: initiateCheckout.orderQuantity,
           currency: initiateCheckout.currency,

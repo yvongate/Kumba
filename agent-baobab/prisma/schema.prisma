@@ -30,6 +30,8 @@ model Conversion {
   customerName      String?            // Nom complet clair: "Marie Koné"
   deliveryAddress   String?            // Adresse complete: "Yopougon marché, près pharmacie"
   deliveryPhone     String?            // Tel livraison (peut être différent du WhatsApp)
+  deliveryZone      String?            // Zone/commune de livraison (base du tarif)
+  deliveryFee       Int?     @default(0) // Frais livraison FCFA (0=gratuit, null=expédition hors Abidjan)
 
   // Donnees commande
   orderValue       Float               // Prix total FCFA

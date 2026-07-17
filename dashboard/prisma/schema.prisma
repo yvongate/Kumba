@@ -27,6 +27,8 @@ model Conversion {
   customerName      String?
   deliveryAddress   String?
   deliveryPhone     String?
+  deliveryZone      String?
+  deliveryFee       Int?     @default(0)
 
   orderValue       Float
   orderQuantity    Int

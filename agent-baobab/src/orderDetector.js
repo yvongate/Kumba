@@ -14,11 +14,20 @@ Une commande est complète si CES 3 informations sont présentes :
 2. Adresse de livraison (commune, quartier, repères)
 3. Numéro de téléphone
 
-Le produit est vendu en "Pack 4 Sachets" (1 pack = 4 sachets). Le client peut commander plusieurs packs.
+Le produit est vendu en "Pack 3 Sachets" (1 pack = 3 sachets). Le client peut commander plusieurs packs.
 - "quantity" = NOMBRE DE PACKS commandés (PAS le nombre de sachets)
-- Si le client a parlé en sachets, convertis : 4 sachets = 1 pack, 8 sachets = 2 packs, etc.
+- Si le client a parlé en sachets, convertis : 3 sachets = 1 pack, 6 sachets = 2 packs, etc.
 - ⚠️ Si le nombre est AMBIGU (on ne sait pas s'il parle de packs ou de sachets) et que ce n'a PAS été clarifié/confirmé dans la conversation, mets quantity = 1 (ne jamais surestimer)
 - Si le client ne précise pas du tout, mets quantity = 1
+
+LIVRAISON (extrais la zone et déduis les frais selon la grille) :
+- "deliveryZone" = la zone/commune de livraison telle que dite (ex: "Cocody", "Bassam", "Yopougon", ou "Hors Abidjan - <ville>") ou null si pas claire
+- "deliveryFee" = frais de livraison EN FCFA, selon la zone :
+  - 0 (GRATUIT) : Koumassi, Marcory, Treichville, Port-Bouët centre, Gonzagueville, Anani, Adjamé, Abobo, Cocody, Bingerville, Yopougon
+  - 500 : Yop Km17, Bimbresso, Anyama
+  - 1500 : Bassam, Songon (Kassemblé), Ebimpé
+  - null : hors Abidjan (expédition à la charge du client), OU zone non identifiable / pas encore déterminée
+- ⚠️ Ne suppose JAMAIS "gratuit" (0) par défaut : si la zone n'est pas clairement une des communes gratuites ci-dessus, mets null. Si Kumba a annoncé un montant précis dans son récap, garde CE montant. Ces 2 champs ne conditionnent PAS isComplete.
 
 IMPORTANT :
 - Si le client dit "je vais réfléchir", "je reviens", "plus tard" → commande NON complète
@@ -32,7 +41,9 @@ Réponds UNIQUEMENT avec un JSON dans ce format exact :
   "fullName": "nom complet ou null",
   "address": "adresse complète ou null",
   "phone": "numéro ou null",
-  "quantity": nombre de packs (1 par défaut)
+  "quantity": nombre de packs (1 par défaut),
+  "deliveryZone": "zone/commune ou null",
+  "deliveryFee": frais de livraison en FCFA (0 si gratuit, null si hors Abidjan/inconnu)
 }
 
 Historique de la conversation :
@@ -61,6 +72,20 @@ ${formatConversationForAnalysis(conversationHistory)}`;
     // Quantité : toujours un entier >= 1 (le modèle peut renvoyer une chaîne ou un décimal)
     const quantity = Math.max(1, Math.trunc(Number(orderData.quantity)) || 1);
 
+    // Livraison (secondaire, ne bloque pas la complétude)
+    const zoneRaw = orderData.deliveryZone;
+    const deliveryZone = isFilled(zoneRaw) ? String(zoneRaw).trim() : null;
+    // Frais : null si absent/null/"null"/vide (hors Abidjan/inconnu) ; sinon entier >= 0 (0 = gratuit).
+    // ⚠️ Ne PAS faire Number(null) qui vaut 0 → confondrait "expédition" avec "gratuit".
+    let deliveryFee = null;
+    const rawFee = orderData.deliveryFee;
+    const feeIsEmpty = rawFee === null || rawFee === undefined
+      || (typeof rawFee === 'string' && ['', 'null'].includes(rawFee.trim().toLowerCase()));
+    if (!feeIsEmpty) {
+      const n = Number(rawFee);
+      deliveryFee = Number.isFinite(n) && n >= 0 ? Math.trunc(n) : null;
+    }
+
     return {
       isComplete: complete,
       orderData: complete ? {
@@ -68,6 +93,8 @@ ${formatConversationForAnalysis(conversationHistory)}`;
         address: orderData.address.trim(),
         phone: orderData.phone.trim(),
         quantity,
+        deliveryZone,
+        deliveryFee,
       } : null,
     };
   } catch (error) {

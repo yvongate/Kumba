@@ -68,6 +68,8 @@ export async function GET(request: NextRequest) {
       customerName: conv.customerName || 'N/A',
       city: conv.city || 'N/A',
       deliveryAddress: conv.deliveryAddress || 'N/A',
+      deliveryZone: conv.deliveryZone || null,
+      deliveryFee: conv.deliveryFee,
       orderValue: conv.orderValue,
       orderQuantity: conv.orderQuantity,
       currency: conv.currency,

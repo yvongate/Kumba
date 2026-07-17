@@ -10,6 +10,8 @@ interface Commande {
   customerName: string
   city: string
   deliveryAddress: string
+  deliveryZone: string | null
+  deliveryFee: number | null
   orderValue: number
   orderQuantity: number
   currency: string
@@ -86,6 +88,28 @@ export default function CommandesPage() {
 
   function formatPrice(value: number, currency: string): string {
     return `${value.toLocaleString()} ${currency}`
+  }
+
+  // Total (produit + livraison) + détail affiché sous le montant
+  function deliveryInfo(cmd: Commande): { total: string; detail: string } {
+    const fee = cmd.deliveryFee
+    const zone = cmd.deliveryZone || ''
+    if (fee === null || fee === undefined) {
+      return {
+        total: `${cmd.orderValue.toLocaleString()} + exp.`,
+        detail: zone ? `${zone} · expédition client` : 'expédition à la charge du client',
+      }
+    }
+    if (fee === 0) {
+      return {
+        total: `${cmd.orderValue.toLocaleString()} ${cmd.currency}`,
+        detail: zone ? `livr. gratuite (${zone})` : 'livr. gratuite',
+      }
+    }
+    return {
+      total: `${(cmd.orderValue + fee).toLocaleString()} ${cmd.currency}`,
+      detail: `${cmd.orderValue.toLocaleString()} + ${fee.toLocaleString()} livr.${zone ? ` (${zone})` : ''}`,
+    }
   }
 
   async function confirmPurchase(commandeId: number) {
@@ -385,7 +409,8 @@ export default function CommandesPage() {
                       {cmd.orderQuantity}
                     </td>
                     <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap text-xs md:text-sm font-medium text-gray-900">
-                      {formatPrice(cmd.orderValue, cmd.currency)}
+                      <div>{deliveryInfo(cmd).total}</div>
+                      <div className="text-[10px] text-gray-400 font-normal">{deliveryInfo(cmd).detail}</div>
                     </td>
                     <td className="px-2 md:px-6 py-2 md:py-4 whitespace-nowrap hidden lg:table-cell">
                       <div className="flex gap-1">

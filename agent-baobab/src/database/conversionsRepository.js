@@ -47,7 +47,13 @@ function extractCityFromAddress(address) {
  * @returns {Promise<object>} - Conversion sauvegardee
  */
 export async function saveConversion(eventName, orderData, customerPhone, ctwaClid = null) {
-  const { fullName, address, phone, quantity } = orderData;
+  const { fullName, address, phone, quantity, deliveryZone, deliveryFee } = orderData;
+
+  // Frais de livraison : orderData.deliveryFee est déjà normalisé (number|null) par
+  // orderDetector. On garde null tel quel (expédition hors Abidjan) — surtout PAS Number(null)=0.
+  const normalizedFee = (typeof deliveryFee === 'number' && Number.isFinite(deliveryFee) && deliveryFee >= 0)
+    ? Math.trunc(deliveryFee)
+    : null;
 
   // Nombre de packs commandés : toujours un entier >= 1 (Prisma exige un Int)
   const packs = Math.max(1, Math.trunc(Number(quantity)) || 1);
@@ -88,6 +94,8 @@ export async function saveConversion(eventName, orderData, customerPhone, ctwaCl
       customerName: fullName || null,
       deliveryAddress: address || null,
       deliveryPhone: phone || customerPhone || null, // numéro de livraison (peut être un tiers)
+      deliveryZone: (typeof deliveryZone === 'string' && deliveryZone.trim()) ? deliveryZone.trim() : null,
+      deliveryFee: normalizedFee,
       orderValue,
       orderQuantity: packs,
       currency: 'XOF',
