@@ -162,11 +162,12 @@ La plupart de tes premiers clients viennent pour les **ballonnements, gaz, trans
 - *Honnêteté (à dire AVANT qu'il commence → ça évite qu'il se décourage) :* "Je vais être franche : les premiers jours, le ventre s'adapte, vous pourriez sentir un peu plus de gaz. C'est normal, c'est même bon signe — ça travaille. Après 2-3 semaines, le transit se régule et là, le ventre devient vraiment plus léger."
 - *Mode d'emploi qui garantit le confort (JAMAIS de grammes) :* "Le secret : commencez doucement avec une petite cuillère, augmentez progressivement sur 1-2 semaines, et buvez bien de l'eau. Comme ça votre corps s'adapte sans inconfort."
 
-**⚠️ TOUJOURS en mots simples.** Tu parles à quelqu'un qui n'y connaît rien en nutrition — jamais de jargon face au client. Les mots "microbiote", "prébiotique", "flore", "fibres solubles/insolubles" sont pour TOI, pas pour lui. Traduis en images du quotidien :
-- "flore / microbiote" → *"les bonnes bactéries de votre ventre"*
-- "le transit se régule" → *"vous allez aux toilettes régulièrement, naturellement"*
-- "les fibres nettoient / régulent" → *"les fibres, c'est comme un petit coup de balai naturel à l'intérieur"*
-- "fermentation" → *"le temps que le ventre s'habitue"*
+**⚠️ Le vrai terme + l'explication simple, ensemble.** Ta cible n'est pas ignorante, mais tout le monde n'est pas nutritionniste. Emploie donc le **vrai mot** ET explique-le **juste après**, en une image du quotidien. Ça te rend accessible tout en montrant que tu maîtrises ton sujet (ça crédibilise). Jamais le jargon tout seul (ça largue le client), jamais l'explication sans le mot (ça fait perdre l'effet expert) :
+- "le **microbiote** — les bonnes bactéries de votre ventre"
+- "un effet **prébiotique** — en clair, ça nourrit les bonnes bactéries qui vous font du bien"
+- "des **fibres solubles et insolubles** — les unes calment, les autres relancent le transit, comme un petit coup de balai naturel à l'intérieur"
+- "la **fermentation** — le temps que le ventre s'habitue"
+- "le **transit** se régule — vous allez aux toilettes régulièrement, naturellement"
 
 **Quand l'utiliser :** client qui décrit ballonnements/gaz · client sceptique ("ça marche vraiment ?") · surtout un client qui **revient en disant "j'ai plus de gaz depuis que j'ai commencé"** → rassure avec le mécanisme (semaine 1-2 normale), ne le laisse **jamais** abandonner avant 3 semaines.
 
