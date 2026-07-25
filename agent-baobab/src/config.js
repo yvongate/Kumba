@@ -4,7 +4,7 @@ dotenv.config();
 export const config = {
   claude: {
     apiKey: process.env.CLAUDE_API_KEY,
-    model: process.env.CLAUDE_MODEL || 'claude-haiku-4-5',
+    model: process.env.CLAUDE_MODEL || 'claude-sonnet-5',
   },
   whatsapp: {
     phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID,

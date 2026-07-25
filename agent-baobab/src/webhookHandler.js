@@ -61,6 +61,7 @@ function toWhatsAppText(text) {
   return text
     .replace(/`*\[IMAGE:\w+\]`*/g, '')
     .replace(/`*\[TEMOIGNAGE:\w+\]`*/gi, '')
+    .replace(/^[ \t]*[-*_]{3,}[ \t]*$/gm, '') // ligne de séparation markdown (--- *** ___)
     .replace(/^\s{0,3}#{1,6}\s*/gm, '')     // titres markdown "# Titre"
     .replace(/\*\*/g, '')                    // **gras** -> gras (retire les doubles astérisques)
     .replace(/__/g, '')                      // __gras__ underscore
