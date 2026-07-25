@@ -52,15 +52,35 @@ function getImageUrl(imageName) {
  * @param {string} to - Numéro du destinataire
  * @param {string} response - Réponse de Claude (peut contenir des tags)
  */
+// Retire les tags média ([IMAGE:x] / [TEMOIGNAGE:x]) ET les backticks/espaces
+// qui les entourent, puis normalise les sauts de ligne. Sert à l'envoi ET à la sauvegarde
+// → un tag ne doit JAMAIS fuir (ni au client, ni dans l'historique renvoyé à Claude).
+function stripMediaTags(text) {
+  return text
+    .replace(/`*\[IMAGE:\w+\]`*/g, '')
+    .replace(/`*\[TEMOIGNAGE:\w+\]`*/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+// Version pour l'historique/dashboard : texte nettoyé + marqueur de ce qui a été envoyé.
+function cleanResponseForHistory(response) {
+  const imgs = [...response.matchAll(/\[IMAGE:(\w+)\]/g)].map((m) => m[1]);
+  const vids = [...response.matchAll(/\[TEMOIGNAGE:(\w+)\]/gi)].map((m) => m[1]);
+  const text = stripMediaTags(response);
+  const marks = [
+    ...imgs.map((k) => `🖼️ image envoyée (${k})`),
+    ...vids.map((k) => `🎥 vidéo envoyée (${k})`),
+  ];
+  return marks.length ? `${text}\n${marks.join(' ')}`.trim() : text;
+}
+
 async function sendResponseWithMedia(to, response) {
   const imageMatches = [...response.matchAll(/\[IMAGE:(\w+)\]/g)];
   const videoMatches = [...response.matchAll(/\[TEMOIGNAGE:(\w+)\]/gi)];
 
-  // Retirer tous les tags du texte
-  let text = response;
-  for (const m of imageMatches) text = text.replace(m[0], '');
-  for (const m of videoMatches) text = text.replace(m[0], '');
-  text = text.replace(/\n{3,}/g, '\n\n').trim();
+  // Retirer les tags (et backticks éventuels) — ne rien laisser fuir au client
+  let text = stripMediaTags(response);
 
   // 1. Envoyer le texte d'abord (contient l'intro "voici des témoignages")
   if (text.length > 0) {
@@ -309,15 +329,20 @@ export async function handleIncomingMessage(body) {
     console.log(`🤖 Envoi à Claude (persona: ${persona})...`);
     const claudeResponse = await sendMessageToClaude(messageText, conversationHistory, persona);
 
+    // Version nettoyée (sans tags média ni backticks) pour l'historique + le dashboard.
+    // La version BRUTE part à sendResponseWithMedia (qui gère l'envoi des médias),
+    // mais on ne STOCKE jamais les tags — sinon ils réapparaissent côté Claude et dashboard.
+    const cleanResponse = cleanResponseForHistory(claudeResponse.response);
+
     // Ajouter la reponse de Kumba a l'historique
     conversationHistory.push({
       role: 'assistant',
-      content: claudeResponse.response,
+      content: cleanResponse,
     });
 
     // Sauvegarder la reponse Kumba en DB (pour le dashboard)
     try {
-      await saveMessage(from, 'assistant', claudeResponse.response);
+      await saveMessage(from, 'assistant', cleanResponse);
     } catch (dbError) {
       console.error('⚠️ Erreur sauvegarde réponse Kumba (non-bloquant):', dbError.message);
     }
