@@ -52,13 +52,19 @@ function getImageUrl(imageName) {
  * @param {string} to - Numéro du destinataire
  * @param {string} response - Réponse de Claude (peut contenir des tags)
  */
-// Retire les tags média ([IMAGE:x] / [TEMOIGNAGE:x]) ET les backticks/espaces
-// qui les entourent, puis normalise les sauts de ligne. Sert à l'envoi ET à la sauvegarde
-// → un tag ne doit JAMAIS fuir (ni au client, ni dans l'historique renvoyé à Claude).
-function stripMediaTags(text) {
+// Transforme la réponse du modèle en texte WhatsApp naturel :
+// - retire les tags média ([IMAGE:x]/[TEMOIGNAGE:x]) et backticks autour ;
+// - retire le markdown (**gras**, titres #, puces) que WhatsApp n'affiche pas
+//   (sinon les astérisques restent visibles → look "IA").
+// Sert à l'envoi ET à la sauvegarde → jamais de tag ni de markdown côté client/historique.
+function toWhatsAppText(text) {
   return text
     .replace(/`*\[IMAGE:\w+\]`*/g, '')
     .replace(/`*\[TEMOIGNAGE:\w+\]`*/gi, '')
+    .replace(/^\s{0,3}#{1,6}\s*/gm, '')     // titres markdown "# Titre"
+    .replace(/\*\*/g, '')                    // **gras** -> gras (retire les doubles astérisques)
+    .replace(/__/g, '')                      // __gras__ underscore
+    .replace(/^\s{0,3}[-*]\s+/gm, '• ')      // puces "- "/"* " -> "• "
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
@@ -67,7 +73,7 @@ function stripMediaTags(text) {
 function cleanResponseForHistory(response) {
   const imgs = [...response.matchAll(/\[IMAGE:(\w+)\]/g)].map((m) => m[1]);
   const vids = [...response.matchAll(/\[TEMOIGNAGE:(\w+)\]/gi)].map((m) => m[1]);
-  const text = stripMediaTags(response);
+  const text = toWhatsAppText(response);
   const marks = [
     ...imgs.map((k) => `🖼️ image envoyée (${k})`),
     ...vids.map((k) => `🎥 vidéo envoyée (${k})`),
@@ -75,16 +81,38 @@ function cleanResponseForHistory(response) {
   return marks.length ? `${text}\n${marks.join(' ')}`.trim() : text;
 }
 
-async function sendResponseWithMedia(to, response) {
+// Découpe un texte en PLUSIEURS messages (sur les paragraphes) — plus humain
+// qu'un seul gros pavé. Plafonné pour ne pas spammer.
+function splitIntoMessages(text) {
+  const parts = text.split(/\n\n+/).map((p) => p.trim()).filter(Boolean);
+  const MAX = 4;
+  if (parts.length <= MAX) return parts;
+  const head = parts.slice(0, MAX - 1);
+  head.push(parts.slice(MAX - 1).join('\n\n'));
+  return head;
+}
+
+// Délai de "frappe" pour UN message, proportionnel à sa longueur.
+function typingDelay(text, isCollecting = false) {
+  const base = text.length * (isCollecting ? 40 : 70);
+  const withVar = base * (0.85 + Math.random() * 0.3);
+  const min = isCollecting ? 1500 : 4000;
+  const max = isCollecting ? 6000 : 15000;
+  return Math.max(min, Math.min(Math.round(withVar), max));
+}
+
+async function sendResponseWithMedia(to, response, isCollecting = false) {
   const imageMatches = [...response.matchAll(/\[IMAGE:(\w+)\]/g)];
   const videoMatches = [...response.matchAll(/\[TEMOIGNAGE:(\w+)\]/gi)];
 
-  // Retirer les tags (et backticks éventuels) — ne rien laisser fuir au client
-  let text = stripMediaTags(response);
+  // Texte WhatsApp propre (sans tags ni markdown), découpé en plusieurs messages
+  const parts = splitIntoMessages(toWhatsAppText(response));
 
-  // 1. Envoyer le texte d'abord (contient l'intro "voici des témoignages")
-  if (text.length > 0) {
-    await sendWhatsAppMessage(to, text);
+  // 1. Envoyer chaque message, avec un délai de frappe entre eux (trickle humain).
+  //    Le 1er message a déjà eu le délai de "réflexion" en amont (webhookHandler).
+  for (let i = 0; i < parts.length; i++) {
+    if (i > 0) await sleep(typingDelay(parts[i], isCollecting));
+    if (parts[i].length > 0) await sendWhatsAppMessage(to, parts[i]);
   }
 
   // 2. Images marketing
@@ -132,44 +160,36 @@ function maskPhone(phone) {
 }
 
 /**
- * Calculer un délai réaliste pour simuler une vraie personne qui tape
- * @param {string} clientMessage - Message du client (pour évaluer le temps de lecture)
- * @param {string} response - Réponse à envoyer (pour évaluer le temps de frappe)
+ * Délai de RÉFLEXION avant le 1er message (lecture + « elle réfléchit »).
+ * Le temps de FRAPPE est désormais ajouté message par message (voir typingDelay),
+ * puisqu'une réponse est découpée en plusieurs messages qui arrivent en cascade.
+ * @param {string} clientMessage - Message du client (pour le temps de lecture)
+ * @param {string} _response - (non utilisé — la frappe est gérée par message)
  * @returns {number} - Délai en millisecondes
  */
-function calculateRealisticDelay(clientMessage, response, context = {}) {
+function calculateRealisticDelay(clientMessage, _response, context = {}) {
   const { isFirstContact = false, isCollecting = false } = context;
 
   // Temps de lecture du message client
   const clientWords = clientMessage.split(/\s+/).length;
   const readingTime = Math.min(clientWords * 300, 3000); // Max 3 sec de lecture
 
-  // Temps de "réflexion" selon l'étape de la conversation :
-  // - collecte de commande : conseillère concentrée, réponses vives
-  // - premier contact : elle "découvre" le message
-  // - conversation normale : posé, comme une vraie personne occupée
+  // Temps de "réflexion" selon l'étape :
   let thinkingTime;
   if (isCollecting) {
-    thinkingTime = 500 + Math.random() * 1000;
+    thinkingTime = 500 + Math.random() * 1000;   // vif pendant la collecte
   } else if (isFirstContact) {
-    thinkingTime = 6000 + Math.random() * 4000;
+    thinkingTime = 5000 + Math.random() * 4000;  // elle découvre le message
   } else {
-    thinkingTime = 10000 + Math.random() * 6000;
+    thinkingTime = 8000 + Math.random() * 5000;  // posé
   }
 
-  // Temps de frappe (proportionnel à la longueur de la réponse : un long
-  // message prend plus de temps à écrire, comme un humain)
-  const responseLength = response.length;
-  const typingTime = Math.min(responseLength * 55, 25000); // jusqu'à 25 sec pour un long message
+  const variation = (readingTime + thinkingTime) * (0.9 + Math.random() * 0.2);
 
-  // Total avec variation aléatoire
-  const baseDelay = readingTime + thinkingTime + typingTime;
-  const variation = baseDelay * (0.85 + Math.random() * 0.3);
-
-  // Bornes selon l'étape
-  if (isCollecting) return Math.max(2000, Math.min(Math.round(variation), 6000)); // 2-6s (vif)
-  if (isFirstContact) return Math.max(10000, Math.min(Math.round(variation), 25000)); // 10-25s
-  return Math.max(20000, Math.min(Math.round(variation), 45000)); // 20-45s (posé, + long si message long)
+  // Bornes (réflexion seule — la frappe s'ajoute ensuite par message)
+  if (isCollecting) return Math.max(1000, Math.min(Math.round(variation), 4000));
+  if (isFirstContact) return Math.max(4000, Math.min(Math.round(variation), 12000));
+  return Math.max(6000, Math.min(Math.round(variation), 14000));
 }
 
 /**
@@ -357,11 +377,11 @@ export async function handleIncomingMessage(body) {
       isFirstContact,
       isCollecting,
     });
-    console.log(`⏳ Attente ${(delay / 1000).toFixed(1)}s avant réponse${isCollecting ? ' (collecte: rapide)' : isFirstContact ? ' (1er contact: posé)' : ''}...`);
+    console.log(`⏳ Réflexion ${(delay / 1000).toFixed(1)}s${isCollecting ? ' (collecte: rapide)' : isFirstContact ? ' (1er contact)' : ''} + frappe par message...`);
     await sleep(delay);
 
-    // Envoyer la réponse sur WhatsApp (avec images si détectées)
-    await sendResponseWithMedia(from, claudeResponse.response);
+    // Envoyer la réponse en plusieurs messages (avec délai de frappe entre chacun)
+    await sendResponseWithMedia(from, claudeResponse.response, isCollecting);
 
     console.log(`✅ Réponse envoyée à ${maskPhone(from)}`);
     const u = claudeResponse.usage;

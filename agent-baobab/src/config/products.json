@@ -13,9 +13,9 @@
     "advisor": "Conseiller santé disponible 24h/24 sur WhatsApp"
   },
   "promotion": {
-    "active": true,
-    "endsIn": "15h",
-    "message": "PROMO: Le prix passe de 28 000 à 20 000 FCFA pour le Pack 3 Sachets ! Offre valable encore 15h"
+    "active": false,
+    "endsIn": "",
+    "message": "Le Pack 3 Sachets Mon Bao est à 20 000 FCFA."
   },
   "delivery": {
     "zone": "Abidjan et alentours",
